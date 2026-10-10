@@ -3,3 +3,6 @@ class InvalidFastaError(Exception):
 
 class InvalidFastqError(Exception):
     """Raised when a FASTQ file is malformed."""
+
+class InvalidGff3Error(Exception):
+    """Raised when a GFF3 file is malformed."""
