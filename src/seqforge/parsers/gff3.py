@@ -1,8 +1,10 @@
+from pathlib import Path
+
 from seqforge.models.feature import Feature
 from seqforge.exceptions import InvalidGff3Error
 
 
-def parse_gff3_line(line: str):
+def parse_gff3_line(line: str) -> Feature:
     """
     """
 
@@ -16,9 +18,9 @@ def parse_gff3_line(line: str):
 
 
 
-    id = fields[0]
+    seq_id = fields[0]
     source = fields[1]
-    type = fields[2]
+    feature_type = fields[2]
     start = fields[3]
     end = fields[4]
     score = fields[5]
@@ -43,20 +45,24 @@ def parse_gff3_line(line: str):
     except ValueError as e:
         raise InvalidGff3Error(e)
     
-    results = {}
-    for attribute in attributes:
-        field = attribute.split('=')
-        if len(field) != 2:
-            raise InvalidGff3Error()
-        if not field[0] or not field[1]:
-            raise InvalidGff3Error()
-        if field[0] == 'Parent':
-            if ',' not in field[1]:
-                results[field[0]] = field[1]
+
+    if len(attributes) == 1 and attributes[0] == ".":
+        results = {}
+    else:
+        results = {}
+        for attribute in attributes:
+            field = attribute.split('=')
+            if len(field) != 2:
+                raise InvalidGff3Error()
+            if not field[0] or not field[1]:
+                raise InvalidGff3Error()
+            if field[0] == 'Parent':
+                if ',' not in field[1]:
+                    results[field[0]] = field[1]
+                else:
+                    results[field[0]] = field[1].split(',')
             else:
-                results[field[0]] = field[1].split(',')
-        else:
-            results[field[0]] = field[1]
+                results[field[0]] = field[1]
 
     if score == '.':
         score = None 
@@ -66,12 +72,12 @@ def parse_gff3_line(line: str):
         except ValueError as e:
             raise InvalidGff3Error(e)
 
-    if type != 'CDS' and phase != '.':
+    if feature_type != 'CDS' and phase != '.':
         raise InvalidGff3Error('Phase must be "." for non-CDS features.')
 
     if phase == '.':
         phase = None
-        if type == 'CDS' and not phase:
+        if feature_type == 'CDS' and not phase:
             raise InvalidGff3Error('Phase must be a number for CDS features.')
     else:
         try:
@@ -82,6 +88,26 @@ def parse_gff3_line(line: str):
         except ValueError as e:
             raise InvalidGff3Error(e)
 
-    annotation = Feature(seqid = id, source = source, type = type, start = start, end = end, score = score, strand = strand, phase = phase, attributes = results)
+    annotation = Feature(seqid = seq_id, source = source, type = feature_type, start = start, end = end, score = score, strand = strand, phase = phase, attributes = results)
     
     return annotation
+
+def parse_gff3(path: Path) -> list[Feature]:
+
+    results = []
+    with open(path, "r", encoding="utf-8") as file:
+        first = file.readline().strip()
+        if first != "##gff-version 3":
+            raise InvalidGff3Error("No directive in file")
+        
+        for line in file:
+            line = line.strip()
+            
+            if line.startswith("#") or not line:
+                continue
+            
+            my_seq = parse_gff3_line(line)
+
+            results.append(my_seq)
+
+    return results

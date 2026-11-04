@@ -3,7 +3,7 @@ import pytest
 
 from seqforge.exceptions import InvalidGff3Error
 from seqforge.models.feature import Feature
-from seqforge.parsers.gff3 import parse_gff3_line
+from seqforge.parsers.gff3 import parse_gff3_line, parse_gff3
 
 
 def test_parse_gff3_valid_feature_line():
@@ -195,3 +195,171 @@ def test_parse_gff3_line_rejects_attribute_without_value():
 
     with pytest.raises(InvalidGff3Error):
         parse_gff3_line(line)
+
+def test_parse_gff3_file_with_single_feature(tmp_path):
+
+    content = (
+        "##gff-version 3\n"
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t."
+        "\tID=gene001;Name=TP53\n"
+    )
+
+    path = tmp_path / "annotations.gff3"
+    path.write_text(content)
+
+    features = parse_gff3(path)
+
+    assert len(features) == 1
+    assert isinstance(features[0], Feature)
+    assert features[0].id == "gene001"
+    assert features[0].name == "TP53"
+
+def test_parse_gff3_file_with_multiple_features(tmp_path):
+
+    content = (
+        "##gff-version 3\n"
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene001;Name=TP53\n"
+        "chr1\tEnsembl\tmRNA\t200\t800\t.\t+\t.\tID=transcript001;Parent=gene001\n"
+        "chr1\tEnsembl\texon\t300\t400\t.\t+\t.\tID=exon001;Parent=transcript001\n"
+    )
+
+    path = tmp_path / "annotations.gff3"
+    path.write_text(content)
+
+    features = parse_gff3(path)
+
+    assert len(features) == 3
+    assert features[0].id == "gene001"
+    assert features[1].id == "transcript001"
+    assert features[2].id == "exon001"
+
+def test_parse_gff3_file_without_features(tmp_path):
+
+    content = (
+        "##gff-version 3\n"
+        "# This is a comment\n"
+        "\n"
+        "##sequence-region chr1 1 1000\n"
+    )
+
+    path = tmp_path / "empty.gff3"
+    path.write_text(content)
+
+    features = parse_gff3(path)
+
+    assert isinstance(features, list)
+    assert len(features) == 0
+
+def test_parse_gff3_file_with_invalid_feature(tmp_path):
+
+    content = (
+        "##gff-version 3\n"
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene001;Name=TP53\n"
+        "chr1\tEnsembl\tgene\tinvalid\t900\t.\t+\t.\tID=gene002;Name=BRCA1\n"
+    )
+
+    path = tmp_path / "invalid.gff3"
+    path.write_text(content)
+
+    with pytest.raises(InvalidGff3Error):
+        parse_gff3(path)
+
+def test_parse_gff3_file_not_found(tmp_path):
+
+    path = tmp_path / "missing.gff3"
+
+    with pytest.raises(FileNotFoundError):
+        parse_gff3(path)
+
+def test_parse_gff3_file_with_utf8_attributes(tmp_path):
+
+    content = (
+        "##gff-version 3\n"
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene001;Name=β-globina\n"
+    )
+
+    path = tmp_path / "utf8.gff3"
+    path.write_text(content, encoding="utf-8")
+
+    features = parse_gff3(path)
+
+    assert len(features) == 1
+    assert features[0].name == "β-globina"
+
+def test_parse_gff3_preserves_feature_order(tmp_path):
+
+    content = (
+        "##gff-version 3\n"
+        "chr2\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene002;Name=BRCA1\n"
+        "chr1\tEnsembl\tgene\t200\t800\t.\t-\t.\tID=gene001;Name=TP53\n"
+        "chr3\tEnsembl\tgene\t300\t700\t.\t+\t.\tID=gene003;Name=EGFR\n"
+    )
+
+    path = tmp_path / "order.gff3"
+    path.write_text(content, encoding="utf-8")
+
+    features = parse_gff3(path)
+
+    assert [feature.id for feature in features] == [
+        "gene002",
+        "gene001",
+        "gene003"
+    ]
+
+def test_parse_gff3_file_without_version_directive(tmp_path):
+
+    content = (
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene001;Name=TP53\n"
+    )
+
+    path = tmp_path / "no_version.gff3"
+    path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(InvalidGff3Error):
+        parse_gff3(path)
+
+def test_parse_gff3_file_with_invalid_version(tmp_path):
+
+    content = (
+        "##gff-version 30\n"
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene001;Name=TP53\n"
+    )
+
+    path = tmp_path / "invalid_version.gff3"
+    path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(InvalidGff3Error):
+        parse_gff3(path)
+
+def test_parse_gff3_file_with_version_directive_not_first(tmp_path):
+
+    content = (
+        "# This is a comment\n"
+        "##gff-version 3\n"
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene001;Name=TP53\n"
+    )
+
+    path = tmp_path / "wrong_directive_position.gff3"
+    path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(InvalidGff3Error):
+        parse_gff3(path)
+
+def test_parse_gff3_empty_file(tmp_path):
+
+    path = tmp_path / "empty.gff3"
+    path.write_text("", encoding="utf-8")
+
+    with pytest.raises(InvalidGff3Error):
+        parse_gff3(path)
+
+def test_parse_gff3_line_without_attributes():
+
+    line = (
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\t."
+    )
+
+    feature = parse_gff3_line(line)
+
+    assert isinstance(feature, Feature)
+    assert feature.attributes == {}
