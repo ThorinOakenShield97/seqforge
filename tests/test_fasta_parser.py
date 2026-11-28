@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from seqforge.parsers.fasta import parse_fasta
+from seqforge.parsers.fasta import parse_fasta, parse_fasta_records
 from seqforge.exceptions import InvalidFastaError
 
 import pytest
@@ -54,3 +54,45 @@ def test_parse_empty_file():
 def test_parse_empty_header():
     with pytest.raises(InvalidFastaError):
         parse_fasta(Path("tests/data/empty_header.fasta"))
+
+
+def test_parse_fasta_records_single_sequence():
+    lines = [
+        ">seq001\n",
+        "ATGCGTACGT\n",
+    ]
+
+    records = parse_fasta_records(lines)
+
+    assert len(records) == 1
+    assert records[0].id == "seq001"
+    assert records[0].sequence == "ATGCGTACGT"
+
+
+def test_parse_fasta_records_multiple_sequences():
+    lines = [
+        ">seq001\n",
+        "ATGC\n",
+        "GTAC\n",
+        ">seq002\n",
+        "TTAA\n",
+        "GGCC\n",
+    ]
+
+    records = parse_fasta_records(lines)
+
+    assert len(records) == 2
+    assert records[0].id == "seq001"
+    assert records[0].sequence == "ATGCGTAC"
+    assert records[1].id == "seq002"
+    assert records[1].sequence == "TTAAGGCC"
+
+
+def test_parse_fasta_records_rejects_missing_header():
+    lines = [
+        "ATGCGTACGT\n",
+    ]
+
+    with pytest.raises(InvalidFastaError):
+        parse_fasta_records(lines)
+

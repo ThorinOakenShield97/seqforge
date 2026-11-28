@@ -1,7 +1,7 @@
 
 import pytest
 
-from seqforge.exceptions import InvalidGff3Error
+from seqforge.exceptions import InvalidGff3Error, InvalidFastaError
 from seqforge.models.feature import Feature
 from seqforge.parsers.gff3 import parse_gff3_line, parse_gff3
 
@@ -363,3 +363,18 @@ def test_parse_gff3_line_without_attributes():
 
     assert isinstance(feature, Feature)
     assert feature.attributes == {}
+
+
+def test_parse_gff3_delegates_fasta_validation(tmp_path):
+    content = (
+        "##gff-version 3\n"
+        "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene001\n"
+        "##FASTA\n"
+        "ATGCGTACGTAGCTAG\n"
+    )
+
+    gff_file = tmp_path / "test.gff3"
+    gff_file.write_text(content, encoding="utf-8")
+
+    with pytest.raises(InvalidFastaError):
+        parse_gff3(gff_file)

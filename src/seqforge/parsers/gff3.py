@@ -2,6 +2,7 @@ from pathlib import Path
 
 from seqforge.models.feature import Feature
 from seqforge.exceptions import InvalidGff3Error
+from seqforge.parsers.fasta import parse_fasta_records
 
 
 def parse_gff3_line(line: str) -> Feature:
@@ -92,22 +93,44 @@ def parse_gff3_line(line: str) -> Feature:
     
     return annotation
 
-def parse_gff3(path: Path) -> list[Feature]:
 
+def parse_gff3(path: Path) -> list[Feature]:
+    """Parse a GFF3 file and return its annotated features.
+
+    Args:
+        path: Path to the GFF3 file.
+
+    Returns:
+        A list of parsed Feature objects.
+
+    Raises:
+        InvalidGff3Error: If the GFF3 structure or version directive is invalid.
+        InvalidFastaError: If the embedded FASTA section is invalid.
+        FileNotFoundError: If the specified file does not exist.
+        ValueError: If an embedded sequence is incompatible with the molecule type.
+    """
     results = []
+
     with open(path, "r", encoding="utf-8") as file:
         first = file.readline().strip()
+
         if first != "##gff-version 3":
             raise InvalidGff3Error("No directive in file")
-        
+
         for line in file:
             line = line.strip()
-            
+
+            # The FASTA section marks the end of GFF3 feature records.
+            if line == "##FASTA":
+                # Delegate the remaining lines to the existing FASTA parser.
+                parse_fasta_records(file)
+                break
+
+            # Skip comments, directives and empty lines.
             if line.startswith("#") or not line:
                 continue
-            
-            my_seq = parse_gff3_line(line)
 
+            my_seq = parse_gff3_line(line)
             results.append(my_seq)
 
     return results
