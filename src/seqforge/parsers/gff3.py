@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import unquote
 
 from seqforge.models.feature import Feature
 from seqforge.exceptions import InvalidGff3Error
@@ -19,7 +20,7 @@ def parse_gff3_line(line: str) -> Feature:
         InvalidGff3Error: If a column or attribute fails validation.
     """
 
-    fields = line.split('\t')
+    fields = line.rstrip('\r\n').split('\t')
 
     if len(fields) != 9:
         raise InvalidGff3Error('Invalid number of columns')
@@ -63,17 +64,18 @@ def parse_gff3_line(line: str) -> Feature:
         results = {}
         for attribute in attributes:
             field = attribute.split('=')
-            if len(field) != 2:
-                raise InvalidGff3Error()
-            if not field[0] or not field[1]:
-                raise InvalidGff3Error()
-            if field[0] == 'Parent':
-                if ',' not in field[1]:
-                    results[field[0]] = field[1]
+            if len(field) != 2 or not field[0] or not field[1]:
+                raise InvalidGff3Error(f'Expected tag=value in attribute {attribute!r}')
+            try:
+                key = unquote(field[0], errors='strict')
+                value = field[1]
+                # Split before decoding: %2C can be part of a single parent ID.
+                if key == 'Parent' and ',' in value:
+                    results[key] = [unquote(parent, errors='strict') for parent in value.split(',')]
                 else:
-                    results[field[0]] = field[1].split(',')
-            else:
-                results[field[0]] = field[1]
+                    results[key] = unquote(value, errors='strict')
+            except UnicodeDecodeError as error:
+                raise InvalidGff3Error(f'Invalid UTF-8 in attribute {attribute!r}') from error
 
     if score == '.':
         score = None 
@@ -83,12 +85,13 @@ def parse_gff3_line(line: str) -> Feature:
         except ValueError as e:
             raise InvalidGff3Error(e)
 
-    if feature_type != 'CDS' and phase != '.':
+    is_cds = feature_type in ('CDS', 'SO:0000316')
+    if not is_cds and phase != '.':
         raise InvalidGff3Error('Phase must be "." for non-CDS features.')
 
     if phase == '.':
         phase = None
-        if feature_type == 'CDS' and not phase:
+        if is_cds:
             raise InvalidGff3Error('Phase must be a number for CDS features.')
     else:
         try:
@@ -125,21 +128,25 @@ def parse_gff3(path: Path) -> list[Feature]:
         first = file.readline().strip()
 
         if first != "##gff-version 3":
-            raise InvalidGff3Error("No directive in file")
+            raise InvalidGff3Error("Line 1: expected ##gff-version 3")
 
-        for line in file:
-            line = line.strip()
+        for line_number, line in enumerate(file, start=2):
+            stripped = line.strip()
 
-            if line == "##FASTA":
+            if stripped == "##FASTA":
                 # Validate the sequence section to EOF even though this API returns only features.
                 parse_fasta_records(file)
                 break
 
             # Skip comments, directives and empty lines.
-            if line.startswith("#") or not line:
+            if stripped.startswith("#") or not stripped:
                 continue
 
-            my_seq = parse_gff3_line(line)
-            results.append(my_seq)
+            # Keep the original tabs so empty columns remain visible to the row parser.
+            try:
+                feature = parse_gff3_line(line)
+            except InvalidGff3Error as error:
+                raise InvalidGff3Error(f"Line {line_number}: {error}") from error
+            results.append(feature)
 
     return results

@@ -1,9 +1,62 @@
 
+from pathlib import Path
+
 import pytest
 
 from seqforge.exceptions import InvalidGff3Error, InvalidFastaError
 from seqforge.models.feature import Feature
 from seqforge.parsers.gff3 import parse_gff3_line, parse_gff3
+
+
+def test_gff3_decodes_attribute_names_and_values_once() -> None:
+    row = "chr1\ttest\tgene\t1\t6\t.\t+\t.\t"
+    feature = parse_gff3_line(row + "Name=A%3BB;custom%3Dkey=%CE%B2+C%253B")
+
+    assert feature.name == "A;B"
+    assert feature.attributes["custom=key"] == "β+C%3B"
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("rna%2C1", "rna,1"),
+    ("rna%2C1,rna%3D2", ["rna,1", "rna=2"]),
+])
+def test_gff3_decodes_parent_after_splitting(value: str, expected: str | list[str]) -> None:
+    feature = parse_gff3_line(f"chr1\ttest\texon\t1\t6\t.\t+\t.\tParent={value}")
+
+    assert feature.parent == expected
+
+
+def test_gff3_reports_invalid_escaped_utf8(tmp_path: Path) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text("##gff-version 3\nchr1\ttest\tgene\t1\t6\t.\t+\t.\tName=%FF\n")
+    with pytest.raises(InvalidGff3Error, match="Line 2: .*UTF-8"):
+        parse_gff3(path)
+
+
+@pytest.mark.parametrize("leading, trailing", [("\t", ""), ("", "\t")])
+def test_gff3_reports_extra_column(tmp_path: Path, leading: str, trailing: str) -> None:
+    row = "chr1\ttest\tgene\t1\t6\t.\t+\t.\tID=g1"
+    path = tmp_path / "annotations.gff3"
+    path.write_text(f"##gff-version 3\n# comment\n{leading}{row}{trailing}\n")
+    with pytest.raises(InvalidGff3Error, match="Line 3: .*columns"):
+        parse_gff3(path)
+
+
+@pytest.mark.parametrize("attribute", ["Broken", "Name=", "=value"])
+def test_gff3_reports_invalid_attribute(tmp_path: Path, attribute: str) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text(f"##gff-version 3\n\nchr1\ttest\tgene\t1\t6\t.\t+\t.\tID=g1;{attribute}\n")
+    with pytest.raises(InvalidGff3Error, match=f"Line 3: .*{attribute}"):
+        parse_gff3(path)
+
+
+def test_gff3_cds_accession_requires_phase() -> None:
+    row = "chr1\ttest\tSO:0000316\t1\t6\t.\t+\t"
+    feature = parse_gff3_line(row + "0\tID=c1")
+    assert feature.type == "SO:0000316"
+    assert feature.phase == 0
+    with pytest.raises(InvalidGff3Error):
+        parse_gff3_line(row + ".\tID=c1")
 
 
 def test_parse_gff3_valid_feature_line():
