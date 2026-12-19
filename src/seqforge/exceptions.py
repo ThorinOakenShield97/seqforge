@@ -6,3 +6,9 @@ class InvalidFastqError(Exception):
 
 class InvalidGff3Error(Exception):
     """Raised when a GFF3 file is malformed."""
+
+class InvalidProteinError(Exception):
+    """Raised when a protein is invalid for structure prediction."""
+
+class IncompatibleProviderInputError(Exception):
+    """Raised when an input is incompatible with a prediction provider."""

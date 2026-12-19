@@ -1,6 +1,25 @@
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from seqforge.models.sequence import Sequence,MoleculeType
 from seqforge.exceptions import InvalidFastaError
+
+
+def iter_fasta_record_lines(lines: Iterable[str]) -> Iterator[list[str]]:
+    """Group lines by FASTA header so each record can be parsed independently.
+
+    Sequence data before the first header is yielded as one malformed record.
+    """
+    record = []
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith('>') and record:
+            yield record
+            record = []
+        record.append(line)
+    if record:
+        yield record
 
 def parse_fasta(path: Path, molecule_type: MoleculeType = MoleculeType.DNA) -> list[Sequence]:
     """Parse a FASTA file and return its sequences.
