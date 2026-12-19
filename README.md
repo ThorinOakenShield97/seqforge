@@ -2,7 +2,7 @@
 
 > A modern Python toolkit for biological sequence analysis.
 
-Current release: 0.6.0
+Current release: 0.7.0
 
 SeqForge is an open-source Python toolkit for common biological sequence analysis tasks.
 
@@ -1183,12 +1183,23 @@ The 0.6.x release line focuses on deeper sequence analysis:
 - Expanded FASTQ support across sequence-analysis commands
 - Expanded CLI and API documentation
 
+### 0.7.0
+
+- Read GFF3 annotations and validate embedded FASTA sections
+- Prepare one AlphaFold Server job per protein from a sequence or FASTA file
+- Import the top-ranked mmCIF model and confidence summary from a downloaded results ZIP
+
+### 0.8.0 goals
+
+- Expand GFF3 parsing and sequence alignment
+- Add interactive 3D viewing for imported protein structures
+- Investigate automatic submission through an officially supported provider interface
+
 ### Future releases
 
 Planned areas of development include:
 
 - Additional biological sequence formats
-- GFF/GFF3 annotation support
 - Region-based sequence analysis
 - Performance improvements
 - Streaming support for large files

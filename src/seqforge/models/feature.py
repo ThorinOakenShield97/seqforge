@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 @dataclass
 class Feature:
+    """Represent one annotation row using 1-based inclusive GFF3 coordinates."""
+
     seqid: str
     source:str
     type: str

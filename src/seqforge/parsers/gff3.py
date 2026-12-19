@@ -6,7 +6,17 @@ from seqforge.parsers.fasta import parse_fasta_records
 
 
 def parse_gff3_line(line: str) -> Feature:
-    """
+    """Parse the nine tab-separated columns of one GFF3 feature.
+
+    Args:
+        line: A feature row, optionally ending in a newline.
+
+    Returns:
+        A feature with the original 1-based inclusive coordinates.
+        Missing scores and phases are represented by None.
+
+    Raises:
+        InvalidGff3Error: If a column or attribute fails validation.
     """
 
     fields = line.split('\t')
@@ -120,9 +130,8 @@ def parse_gff3(path: Path) -> list[Feature]:
         for line in file:
             line = line.strip()
 
-            # The FASTA section marks the end of GFF3 feature records.
             if line == "##FASTA":
-                # Delegate the remaining lines to the existing FASTA parser.
+                # Validate the sequence section to EOF even though this API returns only features.
                 parse_fasta_records(file)
                 break
 
