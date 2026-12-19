@@ -1,0 +1,14 @@
+{
+  "job_id": "60c64d7d08a54377aa7964733f504538",
+  "batch_id": "b7b77df20c2141d3bda5db16389f62a7",
+  "sequence_id": "cli",
+  "record_index": 1,
+  "request_path": "request.json",
+  "provider": "alphafoldserver",
+  "status": "completed",
+  "result": {
+    "structure_path": "result/model_0.cif",
+    "summary_path": "result/summary_confidences_0.json",
+    "format": "mmcif"
+  }
+}

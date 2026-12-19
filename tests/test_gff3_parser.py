@@ -26,6 +26,13 @@ def test_gff3_decodes_parent_after_splitting(value: str, expected: str | list[st
     assert feature.parent == expected
 
 
+@pytest.mark.parametrize("value", [",rna1", "rna1,,rna2", "rna1,"])
+def test_gff3_rejects_empty_parent_in_list(value: str) -> None:
+    row = f"chr1\ttest\texon\t1\t6\t.\t+\t.\tParent={value}"
+    with pytest.raises(InvalidGff3Error, match="Empty Parent identifier"):
+        parse_gff3_line(row)
+
+
 def test_gff3_reports_invalid_escaped_utf8(tmp_path: Path) -> None:
     path = tmp_path / "annotations.gff3"
     path.write_text("##gff-version 3\nchr1\ttest\tgene\t1\t6\t.\t+\t.\tName=%FF\n")

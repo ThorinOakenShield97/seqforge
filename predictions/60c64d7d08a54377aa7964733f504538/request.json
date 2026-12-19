@@ -1,0 +1,16 @@
+[
+  {
+    "name": "60c64d7d08a54377aa7964733f504538_cli",
+    "modelSeeds": [],
+    "sequences": [
+      {
+        "proteinChain": {
+          "sequence": "ACDE",
+          "count": 1
+        }
+      }
+    ],
+    "dialect": "alphafoldserver",
+    "version": 1
+  }
+]

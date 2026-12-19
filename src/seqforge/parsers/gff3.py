@@ -71,7 +71,10 @@ def parse_gff3_line(line: str) -> Feature:
                 value = field[1]
                 # Split before decoding: %2C can be part of a single parent ID.
                 if key == 'Parent' and ',' in value:
-                    results[key] = [unquote(parent, errors='strict') for parent in value.split(',')]
+                    parents = value.split(',')
+                    if '' in parents:
+                        raise InvalidGff3Error(f'Empty Parent identifier in attribute {attribute!r}')
+                    results[key] = [unquote(parent, errors='strict') for parent in parents]
                 else:
                     results[key] = unquote(value, errors='strict')
             except UnicodeDecodeError as error:
