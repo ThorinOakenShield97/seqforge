@@ -4,6 +4,7 @@ from seqforge.commands.version import version
 from seqforge.commands.gc import gc
 from seqforge.commands.translate import translate
 from seqforge.commands.orf import orf
+from seqforge.commands.protein import app as protein_app
 from seqforge.commands.stats import stats
 from seqforge.commands.transcribe import transcribe
 from seqforge.commands.kmer import kmer
@@ -41,6 +42,8 @@ app.command("kmer")(kmer)
 app.command('motif')(motif)
 
 app.command("orf")(orf)
+
+app.add_typer(protein_app, name="protein")
 
 app.command('reverse-transcribe')(reverse_transcribe)
 

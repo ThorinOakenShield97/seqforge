@@ -12,3 +12,6 @@ class InvalidProteinError(Exception):
 
 class IncompatibleProviderInputError(Exception):
     """Raised when an input is incompatible with a prediction provider."""
+
+class InvalidPredictionResultError(Exception):
+    """Raised when a prediction result cannot be matched to a prepared job."""

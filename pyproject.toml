@@ -26,6 +26,8 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 dependencies = [
+    "filelock>=4.7.0",
+    "gemmi>=0.7.5",
     "typer>=0.27.0",
 ]
 [project.urls]

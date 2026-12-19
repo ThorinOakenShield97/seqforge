@@ -599,6 +599,8 @@ gc
 kmer
 motif
 orf
+protein prepare
+protein import
 reverse-transcribe
 stats
 transcribe
@@ -633,6 +635,28 @@ seqforge stats sequence.fastq
 ```
 
 FASTA and FASTQ files may contain multiple records. Each record is processed independently and its identifier is preserved in the output.
+
+## Preparing proteins for AlphaFold Server
+
+```bash
+seqforge protein prepare ACDE
+seqforge protein prepare proteins.fasta
+```
+
+Upload each printed `request.json` to AlphaFold Server. Jobs are saved under
+`predictions/` in the current directory. Use `--output results/` to choose another
+directory. If a FASTA record fails, SeqForge reports its position and reason,
+prepares the other valid proteins, and exits with code 1.
+
+After downloading the results ZIP from AlphaFold Server, run:
+
+```bash
+seqforge protein import result.zip
+```
+
+SeqForge prints the path to the top-ranked mmCIF model and saves its confidence
+summary alongside it. If you prepared the job with `--output`, use the same
+directory here. Importing the same download again returns the saved model path.
 
 ## Filtering from the CLI
 

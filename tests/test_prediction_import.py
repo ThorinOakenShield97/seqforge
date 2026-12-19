@@ -1,0 +1,102 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+from typer.testing import CliRunner
+
+from seqforge.cli import app
+from seqforge.exceptions import InvalidPredictionResultError
+from seqforge.models.prediction import PredictionJob, StructureFormat
+from seqforge.services.prediction_jobs import prepare_alphafold_sequence
+from seqforge.services.prediction_results import import_alphafold_result
+
+
+MODEL = b"""data_model
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+ATOM 1 C CA ALA A 1 1.0 2.0 3.0
+ATOM 2 C CA CYS A 2 2.0 3.0 4.0
+ATOM 3 C CA ASP A 3 3.0 4.0 5.0
+ATOM 4 C CA GLU A 4 4.0 5.0 6.0
+"""
+SUMMARY = b'{"ranking_score":0.92,"ptm":0.85,"chain_iptm":[null]}'
+
+
+def write_download(path: Path, job: PredictionJob, model: bytes = MODEL, summary: bytes = SUMMARY) -> None:
+    prefix = f"download/fold_{job.job_id}_cli"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(prefix + "_job_request.json", job.request_path.read_bytes())
+        archive.writestr(prefix + "_model_1.cif", "lower ranked")
+        archive.writestr(prefix + "_model_0.cif", model)
+        archive.writestr(prefix + "_summary_confidences_0.json", summary)
+
+
+def test_import_command_returns_same_structure_on_repeat(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    jobs = Path("predictions")
+    jobs.mkdir()
+    job = prepare_alphafold_sequence("ACDE", jobs)
+    archive = Path("renamed.zip")
+    write_download(archive, job)
+    runner = CliRunner()
+    first = runner.invoke(app, ["protein", "import", str(archive)])
+    assert first.exit_code == 0, first.output
+    result = import_alphafold_result(archive, jobs)
+    assert result.job_id == job.job_id
+    assert result.sequence_id == job.sequence_id
+    assert result.format == StructureFormat.MMCIF
+    assert result.confidence_metrics["ptm"] == 0.85
+    assert str(result.structure_path) in first.stdout
+    assert result.structure_path.read_bytes() == MODEL
+    metadata = json.loads((job.request_path.parent / "job.json").read_bytes())
+    assert metadata["status"] == "completed"
+    assert (job.request_path.parent / metadata["result"]["summary_path"]).read_bytes() == SUMMARY
+    modified = result.structure_path.stat().st_mtime_ns
+    second = runner.invoke(app, ["protein", "import", str(archive)])
+    assert second.exit_code == 0
+    assert second.stdout == first.stdout
+    assert result.structure_path.stat().st_mtime_ns == modified
+
+
+@pytest.mark.parametrize("model, summary", [
+    (b"data_empty", SUMMARY), (MODEL.replace(b"CYS", b"VAL"), SUMMARY),
+    (MODEL, b"{}"), (MODEL, b'{"ranking_score":"invalid"}'), (MODEL, b'{"ranking_score":NaN}'),
+])
+def test_invalid_result_keeps_prepared_job_and_can_retry(tmp_path: Path, model: bytes, summary: bytes) -> None:
+    job = prepare_alphafold_sequence("ACDE", tmp_path)
+    archive = tmp_path / "download.zip"
+    metadata = job.request_path.parent / "job.json"
+    before = metadata.read_bytes()
+    write_download(archive, job, model, summary)
+    result = CliRunner().invoke(app, ["protein", "import", str(archive), "--output", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "Error" in result.stderr
+    assert metadata.read_bytes() == before
+    write_download(archive, job)
+    assert import_alphafold_result(archive, tmp_path).structure_path.is_file()
+
+
+def test_concurrent_imports_keep_one_result_and_reject_a_conflict(tmp_path: Path) -> None:
+    job = prepare_alphafold_sequence("ACDE", tmp_path)
+    archive = tmp_path / "download.zip"
+    write_download(archive, job)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        imports = [pool.submit(import_alphafold_result, archive, tmp_path) for _ in range(2)]
+        first, second = [future.result() for future in imports]
+    assert first.structure_path == second.structure_path
+    write_download(archive, job, summary=b'{"ranking_score":0.5}')
+    with pytest.raises(InvalidPredictionResultError):
+        import_alphafold_result(archive, tmp_path)
+    assert list(job.request_path.parent.rglob("*.cif")) == [first.structure_path]
+    assert first.structure_path.read_bytes() == MODEL

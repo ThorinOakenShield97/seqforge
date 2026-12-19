@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from typer.testing import CliRunner
@@ -2420,6 +2423,56 @@ def test_distances_command_accepts_rna(tmp_path):
 
     assert result.exit_code == 0
     assert result.stdout == "seq1, seq2: 1\n"
+
+
+@pytest.mark.parametrize("sequence", ["aCdE", "A" * 5000], ids=["mixed-case", "long-protein"])
+def test_protein_prepare_literal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sequence: str) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(app, ["protein", "prepare", sequence])
+
+    assert result.exit_code == 0
+    path, = Path("predictions").glob("*/request.json")
+    assert str(path) in result.stdout
+    assert "AlphaFold Server" in result.stdout
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload[0]["sequences"][0]["proteinChain"]["sequence"] == sequence.upper()
+
+
+def test_protein_prepare_fasta_reports_failed_record(tmp_path: Path) -> None:
+    fasta = tmp_path / "proteins.faa"
+    fasta.write_text(">first\nACDE\n>short\nACD\n>last\nFGHI\n")
+    output = tmp_path / "results"
+
+    result = CliRunner().invoke(app, ["protein", "prepare", str(fasta), "--output", str(output)])
+
+    assert result.exit_code == 1
+    paths = list(output.glob("*/request.json"))
+    assert len(paths) == 2
+    assert all(str(path) in result.stdout for path in paths)
+    assert "Record 2 (short)" in result.stderr
+    assert "4 to 5000 residues" in result.stderr
+
+
+def test_protein_prepare_successful_fasta(tmp_path: Path) -> None:
+    fasta = tmp_path / "proteins.fa"
+    fasta.write_text(">protein1\nACDE\n")
+    result = CliRunner().invoke(app, ["protein", "prepare", str(fasta), "--output", str(tmp_path)])
+
+    assert result.exit_code == 0
+    path, = tmp_path.glob("*/request.json")
+    assert str(path) in result.stdout
+
+
+@pytest.mark.parametrize("value, message", [
+    ("missing.faa", "Input file not found"), ("reads.fastq", "FASTQ"), ("ACD", "4 to 5000 residues"),
+])
+def test_protein_prepare_input_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str, message: str) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(app, ["protein", "prepare", value])
+
+    assert result.exit_code == 1
+    assert message in result.stderr
+    assert not list(tmp_path.rglob("request.json"))
 
 def test_distances_command_accepts_protein(tmp_path):
     fasta = tmp_path / "protein.fasta"

@@ -38,6 +38,25 @@ class PredictionStatus(Enum):
     """Represent the recorded state of a prediction job."""
 
     PREPARED = "prepared"
+    COMPLETED = "completed"
+
+
+class StructureFormat(Enum):
+    """Identify the format of an imported structure."""
+
+    MMCIF = "mmcif"
+
+
+@dataclass
+class PredictionResult:
+    """Describe the validated structure saved for one prediction job."""
+
+    job_id: str
+    sequence_id: str
+    structure_path: Path
+    format: StructureFormat
+    provider: str
+    confidence_metrics: dict[str, float]
 
 
 @dataclass

@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from seqforge.exceptions import InvalidFastaError, InvalidProteinError, IncompatibleProviderInputError
 from seqforge.models.molecule_type import MoleculeType
+from seqforge.models.sequence import Sequence
 from seqforge.models.prediction import (
     BatchResult, FailedPrediction, PredictionJob, PredictionRequest, PredictionStage,
 )
@@ -67,6 +68,12 @@ def prepare_alphafold_job(
 
     job.request_path = job_dir / request_path.name
     return job
+
+
+def prepare_alphafold_sequence(sequence: str, output_dir: Path) -> PredictionJob:
+    """Prepare a single protein given directly by the user."""
+    protein = Sequence(id='cli', sequence=sequence, molecule_type=MoleculeType.PROTEIN)
+    return prepare_alphafold_job(PredictionRequest(protein), output_dir, uuid4().hex, record_index=1)
 
 
 def _protein_request_from_record(lines: list[str]) -> PredictionRequest:
