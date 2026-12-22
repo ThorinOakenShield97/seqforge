@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -66,6 +67,9 @@ def parse_gff3_line(line: str) -> Feature:
             field = attribute.split('=')
             if len(field) != 2 or not field[0] or not field[1]:
                 raise InvalidGff3Error(f'Expected tag=value in attribute {attribute!r}')
+            # unquote checks UTF-8 but leaves malformed percent escapes untouched.
+            if re.search(r'%(?![0-9A-Fa-f]{2})', attribute):
+                raise InvalidGff3Error(f'Invalid percent escape in attribute {attribute!r}')
             try:
                 key = unquote(field[0], errors='strict')
                 value = field[1]

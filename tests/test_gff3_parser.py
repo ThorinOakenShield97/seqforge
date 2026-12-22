@@ -40,6 +40,16 @@ def test_gff3_reports_invalid_escaped_utf8(tmp_path: Path) -> None:
         parse_gff3(path)
 
 
+@pytest.mark.parametrize("attribute", ["Name=100%", "Name=A%3", "bad%ZZ=value", "Parent=p1,p%2G"])
+def test_gff3_reports_malformed_percent_escape(tmp_path: Path, attribute: str) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text(f"##gff-version 3\nchr1\ttest\tgene\t1\t6\t.\t+\t.\t{attribute}\n")
+    with pytest.raises(InvalidGff3Error) as error:
+        parse_gff3(path)
+
+    assert str(error.value) == f"Line 2: Invalid percent escape in attribute {attribute!r}"
+
+
 @pytest.mark.parametrize("leading, trailing", [("\t", ""), ("", "\t")])
 def test_gff3_reports_extra_column(tmp_path: Path, leading: str, trailing: str) -> None:
     row = "chr1\ttest\tgene\t1\t6\t.\t+\t.\tID=g1"
