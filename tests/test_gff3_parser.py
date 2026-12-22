@@ -8,6 +8,19 @@ from seqforge.models.feature import Feature
 from seqforge.parsers.gff3 import parse_gff3_line, parse_gff3
 
 
+def test_gff3_decodes_seqid_once() -> None:
+    row = "chr%20A+%253B|1\ttest\tgene\t1\t6\t.\t+\t.\tID=g1"
+    assert parse_gff3_line(row).seqid == "chr A+%3B|1"
+
+
+@pytest.mark.parametrize("seqid", ["chr A", ">chr1", "chr%2", "chr%FF"])
+def test_gff3_reports_invalid_seqid(tmp_path: Path, seqid: str) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text(f"##gff-version 3\n{seqid}\ttest\tgene\t1\t6\t.\t+\t.\tID=g1\n")
+    with pytest.raises(InvalidGff3Error, match="Line 2: .*seqid"):
+        parse_gff3(path)
+
+
 @pytest.mark.parametrize("start, end, column", [
     ("abc", "6", "start"), ("1", "abc", "end"),
 ])

@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 
@@ -43,3 +44,33 @@ class Feature:
             return parent
 
         return None
+
+
+def features_in_region(features: Iterable[Feature], seqid: str, start: int, end: int) -> list[Feature]:
+    """Find annotation rows overlapping a 1-based inclusive region.
+
+    Args:
+        features: GFF3 annotations in input order.
+        seqid: Reference sequence identifier to match exactly.
+        start: First position in the query.
+        end: Last position in the query.
+
+    Returns:
+        Matching features in input order, including those touching either endpoint.
+
+    Raises:
+        TypeError: If a coordinate is not an integer.
+        ValueError: If coordinates are below one or start exceeds end.
+    """
+    if type(start) is not int or type(end) is not int:
+        raise TypeError('Region coordinates must be integers')
+    if start < 1 or end < 1:
+        raise ValueError('Region coordinates must be positive')
+    if start > end:
+        raise ValueError('Region start cannot exceed end')
+
+    results = []
+    for feature in features:
+        if feature.seqid == seqid and feature.start <= end and feature.end >= start:
+            results.append(feature)
+    return results

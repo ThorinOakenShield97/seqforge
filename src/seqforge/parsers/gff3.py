@@ -8,6 +8,7 @@ from seqforge.parsers.fasta import parse_fasta_records
 
 
 MULTIVALUE_ATTRIBUTES = {'Parent', 'Alias', 'Note', 'Dbxref', 'Ontology_term'}
+SEQID_PATTERN = re.compile(r'(?:[a-zA-Z0-9.:^*$@!+_?|-]|%[0-9a-fA-F]{2})+')
 
 
 def parse_gff3_line(line: str) -> Feature:
@@ -35,7 +36,12 @@ def parse_gff3_line(line: str) -> Feature:
 
 
 
-    seq_id = fields[0]
+    if not SEQID_PATTERN.fullmatch(fields[0]):
+        raise InvalidGff3Error(f'Invalid character or escape in seqid {fields[0]!r}')
+    try:
+        seq_id = unquote(fields[0], errors='strict')
+    except UnicodeDecodeError as error:
+        raise InvalidGff3Error(f'Invalid UTF-8 in seqid {fields[0]!r}') from error
     source = fields[1]
     feature_type = fields[2]
     start = fields[3]

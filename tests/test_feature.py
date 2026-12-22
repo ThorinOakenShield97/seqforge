@@ -1,5 +1,34 @@
-from seqforge.models.feature import Feature
+import pytest
+
+from seqforge.models.feature import Feature, features_in_region
 from seqforge.parsers.gff3 import parse_gff3_line
+
+
+def test_features_in_region_keeps_overlapping_rows_in_input_order() -> None:
+    rows = [
+        ("chr1", 200, 220), ("chr2", 150, 160), ("chr1", 80, 120),
+        ("chr1", 20, 99), ("chr1", 40, 100), ("chr1", 1, 300),
+        ("chr1", 130, 170), ("chr1", 201, 202),
+    ]
+    features = [
+        parse_gff3_line(f"{seqid}\ttest\texon\t{start}\t{end}\t.\t-\t.\t.")
+        for seqid, start, end in rows
+    ]
+    assert features_in_region(iter(features), "chr1", 100, 200) == [
+        features[0], features[2], features[4], features[5], features[6],
+    ]
+
+
+def test_features_in_region_single_position_and_missing_reference() -> None:
+    feature = parse_gff3_line("chr1\ttest\tgene\t1\t1\t.\t+\t.\tID=g1")
+    assert features_in_region([feature], "chr1", 1, 1) == [feature]
+    assert features_in_region([feature], "chr2", 1, 1) == []
+
+
+@pytest.mark.parametrize("start, end", [(0, 5), (1, 0), (10, 5)])
+def test_features_in_region_rejects_invalid_interval(start: int, end: int) -> None:
+    with pytest.raises(ValueError):
+        features_in_region([], "chr1", start, end)
 
 
 
