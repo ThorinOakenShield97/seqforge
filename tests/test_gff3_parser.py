@@ -8,6 +8,18 @@ from seqforge.models.feature import Feature
 from seqforge.parsers.gff3 import parse_gff3_line, parse_gff3
 
 
+@pytest.mark.parametrize("start, end, column", [
+    ("abc", "6", "start"), ("1", "abc", "end"),
+])
+def test_gff3_reports_invalid_coordinate(tmp_path: Path, start: str, end: str, column: str) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text(f"##gff-version 3\nchr1\ttest\tgene\t{start}\t{end}\t.\t+\t.\tID=g1\n")
+    with pytest.raises(InvalidGff3Error) as error:
+        parse_gff3(path)
+
+    assert str(error.value) == f"Line 2: Expected an integer in the {column} column, got 'abc'"
+
+
 def test_gff3_decodes_attribute_names_and_values_once() -> None:
     row = "chr1\ttest\tgene\t1\t6\t.\t+\t.\t"
     feature = parse_gff3_line(row + "Name=A%3BB;custom%3Dkey=%CE%B2+C%253B")
@@ -24,6 +36,20 @@ def test_gff3_decodes_parent_after_splitting(value: str, expected: str | list[st
     feature = parse_gff3_line(f"chr1\ttest\texon\t1\t6\t.\t+\t.\tParent={value}")
 
     assert feature.parent == expected
+
+
+@pytest.mark.parametrize("key", ["Alias", "Note", "Dbxref", "Ontology_term"])
+def test_gff3_reads_multivalue_attributes(key: str) -> None:
+    row = f"chr1\ttest\tgene\t1\t6\t.\t+\t.\t{key}="
+    assert parse_gff3_line(row + "DB:a%2Cb").attributes[key] == "DB:a,b"
+    assert parse_gff3_line(row + "DB:a%2Cb,DB:c").attributes[key] == ["DB:a,b", "DB:c"]
+
+
+def test_gff3_reports_empty_alias(tmp_path: Path) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text("##gff-version 3\nchr1\ttest\tgene\t1\t6\t.\t+\t.\tAlias=a,,b\n")
+    with pytest.raises(InvalidGff3Error, match="Line 2: .*Alias=a,,b"):
+        parse_gff3(path)
 
 
 @pytest.mark.parametrize("value", [",rna1", "rna1,,rna2", "rna1,"])
@@ -388,10 +414,19 @@ def test_parse_gff3_file_without_version_directive(tmp_path):
     with pytest.raises(InvalidGff3Error):
         parse_gff3(path)
 
-def test_parse_gff3_file_with_invalid_version(tmp_path):
+@pytest.mark.parametrize("version", ["3.1", "3.1.26"])
+def test_gff3_accepts_optional_version_components(tmp_path: Path, version: str) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text(f"##gff-version {version}\nchr1\ttest\tgene\t1\t6\t.\t+\t.\tID=g1\n")
+    feature, = parse_gff3(path)
+    assert feature.id == "g1"
+
+
+@pytest.mark.parametrize("version", ["30", "2.1.26", "3.", "3.1.26.0"])
+def test_parse_gff3_file_with_invalid_version(tmp_path: Path, version: str) -> None:
 
     content = (
-        "##gff-version 30\n"
+        f"##gff-version {version}\n"
         "chr1\tEnsembl\tgene\t100\t900\t.\t+\t.\tID=gene001;Name=TP53\n"
     )
 

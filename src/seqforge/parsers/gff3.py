@@ -7,6 +7,9 @@ from seqforge.exceptions import InvalidGff3Error
 from seqforge.parsers.fasta import parse_fasta_records
 
 
+MULTIVALUE_ATTRIBUTES = {'Parent', 'Alias', 'Note', 'Dbxref', 'Ontology_term'}
+
+
 def parse_gff3_line(line: str) -> Feature:
     """Parse the nine tab-separated columns of one GFF3 feature.
 
@@ -16,6 +19,7 @@ def parse_gff3_line(line: str) -> Feature:
     Returns:
         A feature with the original 1-based inclusive coordinates.
         Missing scores and phases are represented by None.
+        Multivalued attributes are lists when more than one value is present.
 
     Raises:
         InvalidGff3Error: If a column or attribute fails validation.
@@ -45,18 +49,20 @@ def parse_gff3_line(line: str) -> Feature:
 
     try:
         start = int(start)
-        if start < 1:
-            raise InvalidGff3Error('Invalid start number.')
+    except ValueError as error:
+        raise InvalidGff3Error(f'Expected an integer in the start column, got {start!r}') from error
+    if start < 1:
+        raise InvalidGff3Error('Invalid start number.')
 
+    try:
         end = int(end)
-        if end < 1:
-            raise InvalidGff3Error('Invalid end number.')
+    except ValueError as error:
+        raise InvalidGff3Error(f'Expected an integer in the end column, got {end!r}') from error
+    if end < 1:
+        raise InvalidGff3Error('Invalid end number.')
 
-        if start > end:
-            raise InvalidGff3Error('Start never can be greater than end.')
-        
-    except ValueError as e:
-        raise InvalidGff3Error(e)
+    if start > end:
+        raise InvalidGff3Error('Start never can be greater than end.')
     
 
     if len(attributes) == 1 and attributes[0] == ".":
@@ -73,12 +79,13 @@ def parse_gff3_line(line: str) -> Feature:
             try:
                 key = unquote(field[0], errors='strict')
                 value = field[1]
-                # Split before decoding: %2C can be part of a single parent ID.
-                if key == 'Parent' and ',' in value:
-                    parents = value.split(',')
-                    if '' in parents:
-                        raise InvalidGff3Error(f'Empty Parent identifier in attribute {attribute!r}')
-                    results[key] = [unquote(parent, errors='strict') for parent in parents]
+                # Split before decoding because %2C belongs to the individual value.
+                if key in MULTIVALUE_ATTRIBUTES and ',' in value:
+                    values = value.split(',')
+                    if '' in values:
+                        reason = 'Empty Parent identifier' if key == 'Parent' else 'Empty value'
+                        raise InvalidGff3Error(f'{reason} in attribute {attribute!r}')
+                    results[key] = [unquote(item, errors='strict') for item in values]
                 else:
                     results[key] = unquote(value, errors='strict')
             except UnicodeDecodeError as error:
@@ -134,8 +141,8 @@ def parse_gff3(path: Path) -> list[Feature]:
     with open(path, "r", encoding="utf-8") as file:
         first = file.readline().strip()
 
-        if first != "##gff-version 3":
-            raise InvalidGff3Error("Line 1: expected ##gff-version 3")
+        if not re.fullmatch(r'##gff-version[ \t]+3(?:\.[0-9]+){0,2}', first):
+            raise InvalidGff3Error("Line 1: expected a GFF3 version directive, e.g. ##gff-version 3")
 
         for line_number, line in enumerate(file, start=2):
             stripped = line.strip()
