@@ -1,7 +1,25 @@
 import pytest
 
-from seqforge.models.feature import Feature, features_in_region
+from seqforge.models.feature import Feature, count_features_by_type, features_in_region
 from seqforge.parsers.gff3 import parse_gff3_line
+
+
+def test_count_features_by_type_groups_rows_by_reference() -> None:
+    rows = [
+        "chr1\ttest\tCDS\t1\t6\t.\t+\t0\tID=cds1",
+        "chr2\ttest\tgene\t1\t90\t.\t+\t.\t.",
+        "chr1\ttest\tgene\t1\t90\t.\t+\t.\tID=g1",
+        "chr1\ttest\tCDS\t20\t25\t.\t+\t0\tID=cds1",
+    ]
+    features = (parse_gff3_line(row) for row in rows)
+    assert count_features_by_type(features) == {
+        "chr1": {"CDS": 2, "gene": 1},
+        "chr2": {"gene": 1},
+    }
+
+
+def test_count_features_by_type_empty_input() -> None:
+    assert count_features_by_type([]) == {}
 
 
 def test_features_in_region_keeps_overlapping_rows_in_input_order() -> None:

@@ -74,3 +74,22 @@ def features_in_region(features: Iterable[Feature], seqid: str, start: int, end:
         if feature.seqid == seqid and feature.start <= end and feature.end >= start:
             results.append(feature)
     return results
+
+
+def count_features_by_type(features: Iterable[Feature]) -> dict[str, dict[str, int]]:
+    """Count annotation rows by reference sequence and feature type.
+
+    Args:
+        features: GFF3 annotations. Each row contributes one count, including
+            separate segments that share a feature ID.
+
+    Returns:
+        Counts keyed first by seqid and then by feature type.
+    """
+    counts: dict[str, dict[str, int]] = {}
+    for feature in features:
+        if feature.seqid not in counts:
+            counts[feature.seqid] = {}
+        type_counts = counts[feature.seqid]
+        type_counts[feature.type] = type_counts.get(feature.type, 0) + 1
+    return counts
