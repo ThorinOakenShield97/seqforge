@@ -2,9 +2,10 @@ import typer
 
 from seqforge.commands.version import version
 from seqforge.commands.gc import gc
+from seqforge.commands.gff3 import region, summary
 from seqforge.commands.translate import translate
 from seqforge.commands.orf import orf
-from seqforge.commands.protein import app as protein_app
+from seqforge.commands.protein import prepare, import_result
 from seqforge.commands.stats import stats
 from seqforge.commands.transcribe import transcribe
 from seqforge.commands.kmer import kmer
@@ -20,6 +21,11 @@ from seqforge.commands.distances import distances
 app = typer.Typer(
     help="A modern toolkit for biological sequence analysis."
 )
+gff3_app = typer.Typer(help="Work with GFF3 annotations.")
+protein_app = typer.Typer(help="Prepare protein structure predictions.")
+
+app.add_typer(gff3_app, name="gff3")
+app.add_typer(protein_app, name="protein")
 
 
 @app.callback()
@@ -37,13 +43,17 @@ app.command('filter')(filter)
 
 app.command("gc")(gc)
 
+gff3_app.command("summary")(summary)
+gff3_app.command("region")(region)
+
 app.command("kmer")(kmer)
 
 app.command('motif')(motif)
 
 app.command("orf")(orf)
 
-app.add_typer(protein_app, name="protein")
+protein_app.command("prepare")(prepare)
+protein_app.command("import")(import_result)
 
 app.command('reverse-transcribe')(reverse_transcribe)
 

@@ -1,6 +1,6 @@
 import pytest
 
-from seqforge.models.feature import Feature, count_features_by_type, features_in_region
+from seqforge.models.feature import Feature, children_of, count_features_by_type, features_in_region
 from seqforge.parsers.gff3 import parse_gff3_line
 
 
@@ -158,3 +158,18 @@ def test_feature_parent_property_returns_none_when_missing():
     )
 
     assert feature.parent is None
+
+
+def test_children_of_follows_only_direct_parent_links() -> None:
+    rows = [
+        "chr1\t.\tCDS\t2\t10\t.\t+\t0\tID=c;Parent=tx1",
+        "chr1\t.\texon\t1\t12\t.\t+\t.\tParent=tx1,tx2",
+        "chr1\t.\tmRNA\t1\t90\t.\t+\t.\tID=tx1;Parent=g1",
+        "chr1\t.\tCDS\t20\t25\t.\t+\t0\tID=c;Parent=tx1",
+        "chr1\t.\tgene\t1\t90\t.\t+\t.\tID=g1",
+    ]
+    features = [parse_gff3_line(row) for row in rows]
+    assert children_of(iter(features), "tx1") == [features[0], features[1], features[3]]
+    assert children_of(features, "tx2") == [features[1]]
+    assert children_of(features, "g1") == [features[2]]
+    assert children_of(features, "tx") == []

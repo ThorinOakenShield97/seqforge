@@ -1,0 +1,62 @@
+import csv
+import json
+from io import StringIO
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from seqforge.exceptions import InvalidFastaError, InvalidGff3Error
+from seqforge.models.feature import count_features_by_type, features_in_region
+from seqforge.parsers.gff3 import parse_gff3
+
+
+def _output_table(table: StringIO, output: Path | None) -> None:
+    report = table.getvalue()
+    if output is not None:
+        with output.open('x', encoding='utf-8', newline='') as file:
+            file.write(report)
+    typer.echo(report, nl=False)
+
+
+def summary(
+    path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
+    output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+) -> None:
+    """Count annotation rows by reference sequence and feature type."""
+    try:
+        counts = count_features_by_type(parse_gff3(path))
+        table = StringIO()
+        writer = csv.writer(table, delimiter='\t', lineterminator='\n')
+        writer.writerow(['seqid', 'type', 'rows'])
+        for seqid, type_counts in counts.items():
+            for feature_type, rows in type_counts.items():
+                writer.writerow([seqid, feature_type, rows])
+        _output_table(table, output)
+    except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
+        typer.echo(f'Error: {error}', err=True)
+        raise typer.Exit(code=1)
+
+
+def region(
+    path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
+    seqid: str, start: int, end: int,
+    output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+) -> None:
+    """Show annotations overlapping a 1-based inclusive region in file order."""
+    try:
+        matches = features_in_region(parse_gff3(path), seqid, start, end)
+        table = StringIO()
+        writer = csv.writer(table, delimiter='\t', lineterminator='\n')
+        writer.writerow(['seqid', 'source', 'type', 'start', 'end', 'score', 'strand', 'phase', 'attributes'])
+        for feature in matches:
+            writer.writerow([
+                feature.seqid, feature.source, feature.type, feature.start, feature.end,
+                feature.score if feature.score is not None else '.', feature.strand,
+                feature.phase if feature.phase is not None else '.',
+                json.dumps(feature.attributes, ensure_ascii=False),
+            ])
+        _output_table(table, output)
+    except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
+        typer.echo(f'Error: {error}', err=True)
+        raise typer.Exit(code=1)

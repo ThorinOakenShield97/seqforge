@@ -10,10 +10,6 @@ from seqforge.services.prediction_jobs import prepare_alphafold_batch, prepare_a
 from seqforge.services.prediction_results import import_alphafold_result
 
 
-app = typer.Typer(help="Prepare protein structure predictions.")
-
-
-@app.command()
 def prepare(
     sequence: Annotated[str, typer.Argument(help="Protein sequence or path to a protein FASTA file.")],
     output: Annotated[Path, typer.Option(help="Directory for prepared jobs.")] = Path("predictions"),
@@ -53,7 +49,6 @@ def prepare(
         raise typer.Exit(code=1)
 
 
-@app.command("import")
 def import_result(
     archive: Annotated[Path, typer.Argument(help="Results ZIP downloaded from AlphaFold Server.")],
     output: Annotated[Path, typer.Option(help="Directory used for protein prepare.")] = Path("predictions"),

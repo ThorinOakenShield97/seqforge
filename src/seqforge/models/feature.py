@@ -93,3 +93,21 @@ def count_features_by_type(features: Iterable[Feature]) -> dict[str, dict[str, i
         type_counts = counts[feature.seqid]
         type_counts[feature.type] = type_counts.get(feature.type, 0) + 1
     return counts
+
+
+def children_of(features: Iterable[Feature], parent_id: str) -> list[Feature]:
+    """Find annotation rows that name the given ID in their Parent attribute.
+
+    Args:
+        features: Parsed GFF3 annotations in input order.
+        parent_id: Decoded identifier of the parent to match exactly.
+
+    Returns:
+        Direct child rows in input order, including all segments of a split feature.
+    """
+    results = []
+    for feature in features:
+        parent = feature.parent
+        if parent == parent_id or (isinstance(parent, list) and parent_id in parent):
+            results.append(feature)
+    return results

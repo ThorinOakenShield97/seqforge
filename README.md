@@ -636,6 +636,27 @@ seqforge stats sequence.fastq
 
 FASTA and FASTQ files may contain multiple records. Each record is processed independently and its identifier is preserved in the output.
 
+## Summarizing GFF3 annotations
+
+```bash
+seqforge gff3 summary annotations.gff3
+seqforge gff3 summary annotations.gff3 --output summary.tsv
+```
+
+The command prints a tab-separated table with columns `seqid`, `type`, and
+`rows`. Each annotation row counts once, including separate segments with the
+same ID. Use `--output` to also save the table to a new file.
+
+## Querying a GFF3 region
+
+```bash
+seqforge gff3 region annotations.gff3 chr1 100 200
+```
+
+Coordinates start at 1 and include both endpoints. Matching rows appear in file
+order as TSV, with decoded attributes in a JSON column. Use `--output region.tsv`
+to save the same table. An empty result contains just the header.
+
 ## Preparing proteins for AlphaFold Server
 
 ```bash

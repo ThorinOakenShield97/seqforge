@@ -1,3 +1,4 @@
+import csv
 import json
 from pathlib import Path
 
@@ -2532,3 +2533,60 @@ def test_distances_command_fastq_accepts_rna(tmp_path):
 
     assert result.exit_code == 0
     assert result.stdout == "seq1, seq2: 1\n"
+
+
+@pytest.mark.parametrize("save", [False, True])
+def test_gff3_summary_outputs_counts(tmp_path: Path, save: bool) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text("##gff-version 3\n"
+                    "chr1\t.\tCDS\t1\t6\t.\t+\t0\tID=c\n"
+                    "chr2\t.\tgene\t1\t9\t.\t+\t.\t.\n"
+                    "chr1\t.\tCDS\t10\t15\t.\t+\t0\tID=c\n")
+    output = tmp_path / "summary.tsv"
+    args = ["gff3", "summary", str(path)]
+    if save:
+        args.extend(["--output", str(output)])
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert result.stdout == "seqid\ttype\trows\nchr1\tCDS\t2\nchr2\tgene\t1\n"
+    if save:
+        assert output.read_bytes() == result.stdout.encode()
+
+
+def test_gff3_summary_reports_invalid_input(tmp_path: Path) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text("##gff-version 3\nbad row\n")
+    output = tmp_path / "summary.tsv"
+    result = CliRunner().invoke(app, ["gff3", "summary", str(path), "--output", str(output)])
+    assert result.exit_code == 1
+    assert "Line 2" in result.stderr
+    assert not output.exists()
+
+
+def test_gff3_region_outputs_overlaps_in_order(tmp_path: Path) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text("##gff-version 3\n"
+                    "chr1\t.\texon\t200\t220\t.\t-\t.\tID=e2\n"
+                    "chr2\t.\tgene\t120\t130\t.\t+\t.\t.\n"
+                    "chr1\t.\texon\t80\t100\t.\t+\t.\tID=e1\n")
+    output = tmp_path / "region.tsv"
+    result = CliRunner().invoke(app, ["gff3", "region", str(path), "chr1", "100", "200", "--output", str(output)])
+    assert result.exit_code == 0, result.output
+    assert output.read_bytes() == result.stdout.encode()
+    with output.open(newline="") as file:
+        rows = list(csv.DictReader(file, delimiter="\t"))
+    assert [row["start"] for row in rows] == ["200", "80"]
+    assert [json.loads(row["attributes"])["ID"] for row in rows] == ["e2", "e1"]
+
+
+def test_gff3_region_no_hits_and_invalid_interval(tmp_path: Path) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text("##gff-version 3\n")
+    args = ["gff3", "region", str(path), "chr1", "2"]
+    runner = CliRunner()
+    result = runner.invoke(app, args + ["2"])
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == ["seqid\tsource\ttype\tstart\tend\tscore\tstrand\tphase\tattributes"]
+    result = runner.invoke(app, args + ["1"])
+    assert result.exit_code == 1
+    assert "start cannot exceed end" in result.stderr
