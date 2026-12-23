@@ -638,6 +638,19 @@ FASTA and FASTQ files may contain multiple records. Each record is processed ind
 
 ## Summarizing GFF3 annotations
 
+Use the Python API to access both annotation rows and embedded FASTA records:
+
+```python
+from pathlib import Path
+from seqforge.parsers.gff3 import parse_gff3_document
+
+document = parse_gff3_document(Path("annotations.gff3"))
+features = document.features
+sequences = document.sequences
+```
+
+For a summary from the terminal:
+
 ```bash
 seqforge gff3 summary annotations.gff3
 seqforge gff3 summary annotations.gff3 --output summary.tsv
@@ -656,6 +669,16 @@ seqforge gff3 region annotations.gff3 chr1 100 200
 Coordinates start at 1 and include both endpoints. Matching rows appear in file
 order as TSV, with decoded attributes in a JSON column. Use `--output region.tsv`
 to save the same table. An empty result contains just the header.
+
+## Finding direct children in GFF3
+
+```bash
+seqforge gff3 children annotations.gff3 tx1
+```
+
+This lists every row whose `Parent` includes the exact ID `tx1`, including
+shared exons and individual segments of a split CDS. Use `--output children.tsv`
+to save the same table.
 
 ## Preparing proteins for AlphaFold Server
 

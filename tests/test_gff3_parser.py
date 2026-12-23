@@ -5,7 +5,7 @@ import pytest
 
 from seqforge.exceptions import InvalidGff3Error, InvalidFastaError
 from seqforge.models.feature import Feature
-from seqforge.parsers.gff3 import parse_gff3_line, parse_gff3
+from seqforge.parsers.gff3 import parse_gff3_line, parse_gff3, parse_gff3_document
 
 
 def test_gff3_decodes_seqid_once() -> None:
@@ -496,3 +496,25 @@ def test_parse_gff3_delegates_fasta_validation(tmp_path):
 
     with pytest.raises(InvalidFastaError):
         parse_gff3(gff_file)
+
+
+def test_parse_gff3_document_retains_embedded_sequences(tmp_path: Path) -> None:
+    path = tmp_path / "references.gff3"
+    path.write_text("##gff-version 3\n"
+                    "chr1\t.\tgene\t1\t4\t.\t+\t.\tID=g1\n"
+                    "##FASTA\n>chr2\nGG\n>chr1\naC\ngT\n")
+
+    document = parse_gff3_document(path)
+    assert document.features == parse_gff3(path)
+    assert [feature.id for feature in document.features] == ["g1"]
+    assert [(seq.id, seq.sequence) for seq in document.sequences] == [
+        ("chr2", "GG"), ("chr1", "aCgT"),
+    ]
+
+
+def test_parse_gff3_document_without_fasta(tmp_path: Path) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text("##gff-version 3\nchr1\t.\tgene\t1\t6\t.\t+\t.\tID=g1\n")
+    document = parse_gff3_document(path)
+    assert document.features[0].id == "g1"
+    assert document.sequences == []

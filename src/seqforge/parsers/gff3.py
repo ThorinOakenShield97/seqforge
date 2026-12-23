@@ -3,6 +3,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from seqforge.models.feature import Feature
+from seqforge.models.gff3_document import Gff3Document
 from seqforge.exceptions import InvalidGff3Error
 from seqforge.parsers.fasta import parse_fasta_records
 
@@ -127,14 +128,15 @@ def parse_gff3_line(line: str) -> Feature:
     return annotation
 
 
-def parse_gff3(path: Path) -> list[Feature]:
-    """Parse a GFF3 file and return its annotated features.
+def parse_gff3_document(path: Path) -> Gff3Document:
+    """Read GFF3 annotations and any embedded FASTA records in a single pass.
 
     Args:
         path: Path to the GFF3 file.
 
     Returns:
-        A list of parsed Feature objects.
+        The features and reference sequences, with an empty sequence list
+        when the file contains no FASTA section.
 
     Raises:
         InvalidGff3Error: If the GFF3 structure or version directive is invalid.
@@ -142,7 +144,8 @@ def parse_gff3(path: Path) -> list[Feature]:
         FileNotFoundError: If the specified file does not exist.
         ValueError: If an embedded sequence is incompatible with the molecule type.
     """
-    results = []
+    features = []
+    sequences = []
 
     with open(path, "r", encoding="utf-8") as file:
         first = file.readline().strip()
@@ -154,8 +157,7 @@ def parse_gff3(path: Path) -> list[Feature]:
             stripped = line.strip()
 
             if stripped == "##FASTA":
-                # Validate the sequence section to EOF even though this API returns only features.
-                parse_fasta_records(file)
+                sequences = parse_fasta_records(file)
                 break
 
             # Skip comments, directives and empty lines.
@@ -167,6 +169,11 @@ def parse_gff3(path: Path) -> list[Feature]:
                 feature = parse_gff3_line(line)
             except InvalidGff3Error as error:
                 raise InvalidGff3Error(f"Line {line_number}: {error}") from error
-            results.append(feature)
+            features.append(feature)
 
-    return results
+    return Gff3Document(features=features, sequences=sequences)
+
+
+def parse_gff3(path: Path) -> list[Feature]:
+    """Return annotation rows in file order after validating the whole file."""
+    return parse_gff3_document(path).features

@@ -7,7 +7,7 @@ from typing import Annotated
 import typer
 
 from seqforge.exceptions import InvalidFastaError, InvalidGff3Error
-from seqforge.models.feature import count_features_by_type, features_in_region
+from seqforge.models.feature import Feature, children_of, count_features_by_type, features_in_region
 from seqforge.parsers.gff3 import parse_gff3
 
 
@@ -38,6 +38,20 @@ def summary(
         raise typer.Exit(code=1)
 
 
+def _output_features(features: list[Feature], output: Path | None) -> None:
+    table = StringIO()
+    writer = csv.writer(table, delimiter='\t', lineterminator='\n')
+    writer.writerow(['seqid', 'source', 'type', 'start', 'end', 'score', 'strand', 'phase', 'attributes'])
+    for feature in features:
+        writer.writerow([
+            feature.seqid, feature.source, feature.type, feature.start, feature.end,
+            feature.score if feature.score is not None else '.', feature.strand,
+            feature.phase if feature.phase is not None else '.',
+            json.dumps(feature.attributes, ensure_ascii=False),
+        ])
+    _output_table(table, output)
+
+
 def region(
     path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
     seqid: str, start: int, end: int,
@@ -46,17 +60,21 @@ def region(
     """Show annotations overlapping a 1-based inclusive region in file order."""
     try:
         matches = features_in_region(parse_gff3(path), seqid, start, end)
-        table = StringIO()
-        writer = csv.writer(table, delimiter='\t', lineterminator='\n')
-        writer.writerow(['seqid', 'source', 'type', 'start', 'end', 'score', 'strand', 'phase', 'attributes'])
-        for feature in matches:
-            writer.writerow([
-                feature.seqid, feature.source, feature.type, feature.start, feature.end,
-                feature.score if feature.score is not None else '.', feature.strand,
-                feature.phase if feature.phase is not None else '.',
-                json.dumps(feature.attributes, ensure_ascii=False),
-            ])
-        _output_table(table, output)
+        _output_features(matches, output)
+    except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
+        typer.echo(f'Error: {error}', err=True)
+        raise typer.Exit(code=1)
+
+
+def children(
+    path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
+    parent_id: Annotated[str, typer.Argument(help="Decoded Parent identifier to match exactly.")],
+    output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+) -> None:
+    """Show direct child annotations in file order."""
+    try:
+        matches = children_of(parse_gff3(path), parent_id)
+        _output_features(matches, output)
     except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
         typer.echo(f'Error: {error}', err=True)
         raise typer.Exit(code=1)

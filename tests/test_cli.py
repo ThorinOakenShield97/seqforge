@@ -2590,3 +2590,26 @@ def test_gff3_region_no_hits_and_invalid_interval(tmp_path: Path) -> None:
     result = runner.invoke(app, args + ["1"])
     assert result.exit_code == 1
     assert "start cannot exceed end" in result.stderr
+
+
+def test_gff3_children_outputs_direct_matches(tmp_path: Path) -> None:
+    path = tmp_path / "annotations.gff3"
+    path.write_text("##gff-version 3\n"
+                    "chr1\t.\tCDS\t2\t10\t.\t+\t0\tID=c;Parent=tx1\n"
+                    "chr1\t.\texon\t1\t12\t.\t+\t.\tParent=tx2,tx1\n"
+                    "chr1\t.\tmRNA\t1\t90\t.\t+\t.\tID=tx1;Parent=g1\n"
+                    "chr1\t.\tCDS\t20\t25\t.\t+\t0\tID=c;Parent=tx1\n")
+    output = tmp_path / "children.tsv"
+    runner = CliRunner()
+    args = ["gff3", "children", str(path)]
+    result = runner.invoke(app, args + ["tx1", "--output", str(output)])
+    assert result.exit_code == 0, result.output
+    assert output.read_bytes() == result.stdout.encode()
+    with output.open(newline="") as file:
+        rows = list(csv.DictReader(file, delimiter="\t"))
+    assert [row["start"] for row in rows] == ["2", "1", "20"]
+    assert json.loads(rows[1]["attributes"])["Parent"] == ["tx2", "tx1"]
+
+    missing = runner.invoke(app, args + ["unknown"])
+    assert missing.exit_code == 0
+    assert missing.stdout.splitlines() == result.stdout.splitlines()[:1]
