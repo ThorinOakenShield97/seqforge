@@ -123,6 +123,11 @@ def children_of(features: Iterable[Feature], parent_id: str) -> list[Feature]:
     return results
 
 
+def features_by_id(features: Iterable[Feature], feature_id: str) -> list[Feature]:
+    """Return every row with the exact decoded ID in file order."""
+    return [feature for feature in features if feature.id == feature_id]
+
+
 def parents_of(features: list[Feature], feature_id: str) -> list[Feature]:
     """Return all rows of the feature's direct parents in file order."""
     parent_ids = set()

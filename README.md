@@ -676,6 +676,15 @@ On a 100-base reference, a feature at `95..105` matches a query at position 5.
 To query across the origin, use an extended end such as `99 102` for bases 99,
 100, 1 and 2. Each matching row appears once with its original coordinates.
 
+## Finding a GFF3 feature by ID
+
+```bash
+seqforge gff3 feature annotations.gff3 exon1
+```
+
+Use the exact decoded ID. For a feature with multiple segments, the TSV includes
+each matching row in file order. Use `--output feature.tsv` to save a copy.
+
 ## Finding direct children in GFF3
 
 ```bash

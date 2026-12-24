@@ -88,3 +88,24 @@ def test_parents_lists_direct_parent_rows_in_file_order(tmp_path: Path) -> None:
         result = runner.invoke(app, ["gff3", "parents", str(path), feature_id])
         assert result.exit_code == 0
         assert [row["type"] for row in csv.DictReader(StringIO(result.stdout), delimiter="\t")] == expected
+
+
+def test_feature_finds_all_segments_by_exact_decoded_id(tmp_path: Path) -> None:
+    path = tmp_path / "features.gff3"
+    path.write_text("##gff-version 3\n"
+                    "chr1\t.\tCDS\t2\t4\t.\t+\t0\tID=c%201\n"
+                    "chr1\t.\tgene\t1\t20\t.\t+\t.\tID=c%2010;Name=c%201\n"
+                    "chr1\t.\texon\t6\t9\t.\t+\t.\tParent=c%201\n"
+                    "chr1\t.\tCDS\t8\t10\t.\t+\t0\tID=c%201\n")
+    output = tmp_path / "feature.tsv"
+    runner = CliRunner()
+    result = runner.invoke(app, ["gff3", "feature", str(path), "c 1", "--output", str(output)])
+
+    assert result.exit_code == 0
+    assert output.read_bytes() == result.stdout_bytes
+    rows = list(csv.DictReader(StringIO(result.stdout), delimiter="\t"))
+    assert [(row["type"], row["start"]) for row in rows] == [("CDS", "2"), ("CDS", "8")]
+
+    missing = runner.invoke(app, ["gff3", "feature", str(path), "unknown"])
+    assert missing.exit_code == 0
+    assert missing.stdout.splitlines() == result.stdout.splitlines()[:1]

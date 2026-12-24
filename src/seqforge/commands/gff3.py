@@ -7,7 +7,7 @@ from typing import Annotated
 import typer
 
 from seqforge.exceptions import InvalidFastaError, InvalidGff3Error
-from seqforge.models.feature import Feature, children_of, count_features_by_type, features_in_region, parents_of
+from seqforge.models.feature import Feature, children_of, count_features_by_type, features_by_id, features_in_region, parents_of
 from seqforge.parsers.gff3 import parse_gff3, parse_gff3_document
 
 
@@ -90,6 +90,20 @@ def parents(
     """Show direct parent annotations in file order."""
     try:
         matches = parents_of(parse_gff3(path), feature_id)
+        _output_features(matches, output)
+    except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
+        typer.echo(f'Error: {error}', err=True)
+        raise typer.Exit(code=1)
+
+
+def feature(
+    path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
+    feature_id: Annotated[str, typer.Argument(help="Decoded feature ID to match exactly.")],
+    output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+) -> None:
+    """Show all annotation rows with the given ID in file order."""
+    try:
+        matches = features_by_id(parse_gff3(path), feature_id)
         _output_features(matches, output)
     except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
         typer.echo(f'Error: {error}', err=True)
