@@ -88,12 +88,15 @@ def global_alignment(seq1: Sequence, seq2: Sequence, match:int =1, mismatch:int 
 
     return aligned_seq1, aligned_seq2
 
-def multiple_alignment(sequences: list[Sequence]) -> list[str]:
+def multiple_alignment(sequences: list[Sequence], match: int = 1, mismatch: int = -1, gap: int = -1) -> list[str]:
     """Align multiple biological sequences progressively.
 
     Args:
         sequences: Sequences to align. The first sequence is used as the
         reference for progressive alignment.
+        match: Score for matching symbols.
+        mismatch: Score for mismatching symbols.
+        gap: Score for each gap.
 
     Returns:
         A list containing the aligned sequences.
@@ -109,11 +112,11 @@ def multiple_alignment(sequences: list[Sequence]) -> list[str]:
     if len(sequences) == 1:
         return [sequences[0].sequence]
 
-    aligned = global_alignment(sequences[0],sequences[1])
+    aligned = global_alignment(sequences[0], sequences[1], match, mismatch, gap)
     aligned = list(aligned)
 
     for seq in sequences[2:]:
-        aligned_reference, aligned_new = global_alignment(sequences[0], seq)
+        aligned_reference, aligned_new = global_alignment(sequences[0], seq, match, mismatch, gap)
 
         i = 0
         j = 0
@@ -131,8 +134,11 @@ def multiple_alignment(sequences: list[Sequence]) -> list[str]:
                 j += 1 
 
             elif aligned[0][i] == '-':
-                aligned_new = aligned_new[:j] + '-' + aligned_new[j:]
+                aligned_new = aligned_new[:i] + '-' + aligned_new[i:]
                 i += 1
+
+        # Remaining columns in the existing reference are trailing gaps.
+        aligned_new += '-' * (len(aligned[0]) - i)
 
         while j < len(aligned_reference):
             if aligned_reference[j] == '-':
@@ -143,3 +149,47 @@ def multiple_alignment(sequences: list[Sequence]) -> list[str]:
         aligned.append(aligned_new)   
 
     return aligned
+
+def local_alignment(seq1: Sequence, seq2: Sequence, match: int = 1, mismatch: int = -1,
+                    gap: int = -1) -> tuple[str, str]:
+    """Return one highest-scoring local alignment, or two empty strings for a score of zero."""
+    if seq1.molecule_type != seq2.molecule_type:
+        raise ValueError('Sequences must have the same molecule type')
+    if gap > 0:
+        raise ValueError('Local alignment requires a non-positive gap score')
+
+    first = seq1.sequence
+    second = seq2.sequence
+    scores = [[0] * (len(second) + 1) for _ in range(len(first) + 1)]
+    best_score = 0
+    best_i = best_j = 0
+
+    for i, a in enumerate(first, start=1):
+        for j, b in enumerate(second, start=1):
+            score = match if a == b else mismatch
+            scores[i][j] = max(0, scores[i - 1][j - 1] + score,
+                               scores[i - 1][j] + gap, scores[i][j - 1] + gap)
+            if scores[i][j] > best_score:
+                best_score = scores[i][j]
+                best_i, best_j = i, j
+
+    aligned_first = []
+    aligned_second = []
+    i, j = best_i, best_j
+    while scores[i][j] > 0:
+        score = match if first[i - 1] == second[j - 1] else mismatch
+        if scores[i][j] == scores[i - 1][j - 1] + score:
+            aligned_first.append(first[i - 1])
+            aligned_second.append(second[j - 1])
+            i -= 1
+            j -= 1
+        elif scores[i][j] == scores[i - 1][j] + gap:
+            aligned_first.append(first[i - 1])
+            aligned_second.append('-')
+            i -= 1
+        else:
+            aligned_first.append('-')
+            aligned_second.append(second[j - 1])
+            j -= 1
+
+    return ''.join(reversed(aligned_first)), ''.join(reversed(aligned_second))

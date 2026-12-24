@@ -2613,3 +2613,29 @@ def test_gff3_children_outputs_direct_matches(tmp_path: Path) -> None:
     missing = runner.invoke(app, args + ["unknown"])
     assert missing.exit_code == 0
     assert missing.stdout.splitlines() == result.stdout.splitlines()[:1]
+
+
+def test_align_command_uses_custom_scores_for_each_sequence(tmp_path: Path):
+    path = tmp_path / "sequences.fasta"
+    path.write_text(">first\nA\n>second\nC\n>third\nC\n")
+    result = CliRunner().invoke(app, ["align", str(path), "--match", "2", "--mismatch", "-5", "--gap", "-1"])
+
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == ["A-", "-C", "-C"]
+
+
+def test_align_local_reads_two_fastq_records(tmp_path: Path):
+    path = tmp_path / "pair.fastq"
+    path.write_text("@first\nGGACGTCC\n+\nIIIIIIII\n@second\nTTACAGTAA\n+\nIIIIIIIII\n")
+    result = CliRunner().invoke(app, ["align", str(path), "--local", "--match", "2"])
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == ["AC-GT", "ACAGT"]
+
+
+@pytest.mark.parametrize("records", [">a\nAC\n", ">a\nAC\n>b\nAC\n>c\nAC\n"])
+def test_align_local_requires_two_sequences(tmp_path: Path, records: str):
+    path = tmp_path / "input.fasta"
+    path.write_text(records)
+    result = CliRunner().invoke(app, ["align", str(path), "--local"])
+    assert result.exit_code == 1
+    assert "exactly two sequences" in result.stderr

@@ -1,5 +1,5 @@
 from seqforge.models.sequence import Sequence
-from seqforge.models.alignment import global_alignment, multiple_alignment
+from seqforge.models.alignment import global_alignment, local_alignment, multiple_alignment
 from seqforge.models.molecule_type import MoleculeType
 
 import pytest
@@ -187,3 +187,24 @@ def test_multiple_alignment_different_lengths():
         "AC---",
         "ACGTT",
     ]
+
+def test_multiple_alignment_keeps_existing_gap_columns():
+    records = [Sequence(id=str(i), sequence=seq) for i, seq in enumerate(["AC", "TACG", "AC"])]
+    assert multiple_alignment(records) == ["-AC-", "TACG", "-AC-"]
+
+
+def test_local_alignment_finds_gapped_internal_match():
+    first = Sequence(id="a", sequence="GGACGTCC")
+    second = Sequence(id="b", sequence="TTACAGTAA")
+    assert local_alignment(first, second, match=2, mismatch=-3, gap=-1) == ("AC-GT", "ACAGT")
+
+
+def test_local_alignment_without_positive_score():
+    assert local_alignment(Sequence(id="a", sequence="AA"), Sequence(id="b", sequence="CC")) == ("", "")
+
+
+def test_local_alignment_rejects_mixed_molecule_types():
+    dna = Sequence(id="dna", sequence="AC")
+    rna = Sequence(id="rna", sequence="AC", molecule_type=MoleculeType.RNA)
+    with pytest.raises(ValueError, match="same molecule type"):
+        local_alignment(dna, rna)

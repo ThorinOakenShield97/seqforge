@@ -1174,6 +1174,24 @@ FASTQ input is also supported:
 seqforge align reads.fastq
 ```
 
+To find the best-scoring local alignment between two FASTA or FASTQ records:
+
+```bash
+seqforge align pair.fasta --local
+```
+
+This prints the two aligned segments. If no segment scores above zero, the command
+reports that outcome. In Python, `seqforge.models.alignment.local_alignment`
+returns a pair of aligned strings, or two empty strings in that case.
+Local alignment accepts a zero or negative gap score.
+
+The default scores are 1 for a match, -1 for a mismatch, and -1 for each gap.
+To adjust them for every pairwise step of the alignment:
+
+```bash
+seqforge align sequences.fasta --match 2 --mismatch -3 --gap -2
+```
+
 RNA and protein alignment can be requested explicitly:
 
 ```bash

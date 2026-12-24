@@ -2,10 +2,11 @@ import typer
 
 from seqforge.commands.input import InputSource, resolve_input
 from seqforge.models.sequence import Sequence
-from seqforge.models.alignment import multiple_alignment
+from seqforge.models.alignment import local_alignment, multiple_alignment
 from seqforge.exceptions import InvalidFastqError, InvalidFastaError
 
-def align(sequence:str, molecule_type: str = "DNA") -> None:
+def align(sequence:str, molecule_type: str = "DNA", match: int = 1, mismatch: int = -1, gap: int = -1,
+          local: bool = False) -> None:
     """
     Align multiple biological sequences.
 
@@ -13,6 +14,10 @@ def align(sequence:str, molecule_type: str = "DNA") -> None:
         sequence: Literal sequence or path to a FASTA or FASTQ file.
         molecule_type: Molecule type shared by all input sequences.
             Defaults to DNA.
+        match: Score for matching symbols.
+        mismatch: Score for mismatching symbols.
+        gap: Score for each gap.
+        local: Align the best-scoring segments of exactly two sequences.
 
     Raises:
         InvalidFastaError: If the FASTA input is invalid.
@@ -30,7 +35,15 @@ def align(sequence:str, molecule_type: str = "DNA") -> None:
         else:
             records = results.records
     
-        alignments = multiple_alignment(records)
+        if local:
+            if len(records) != 2:
+                raise ValueError('Local alignment requires exactly two sequences')
+            alignments = local_alignment(records[0], records[1], match, mismatch, gap)
+            if alignments == ('', ''):
+                typer.echo('No positive-scoring local alignment.')
+                return
+        else:
+            alignments = multiple_alignment(records, match, mismatch, gap)
 
         for alignment in alignments:
             print(alignment)
