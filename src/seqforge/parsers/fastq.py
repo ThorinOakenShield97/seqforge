@@ -31,7 +31,7 @@ def parse_fastq(path: Path) -> list[FastqRead]:
             if not header[1:].strip():
                 raise InvalidFastqError('Empty id')
             
-            if separator != '+':
+            if separator not in ('+', '+' + header[1:]):
                 raise InvalidFastqError('Invalid FASTQ separator')
 
             if len(current_seq) != len(current_quality):

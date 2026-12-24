@@ -20,35 +20,20 @@ def global_alignment(seq1: Sequence, seq2: Sequence, match:int =1, mismatch:int 
     if seq1.molecule_type != seq2.molecule_type:
         raise ValueError('Sequences must have the same molecule type')
 
-    def align(seq1,seq2,i,j,match, mismatch, gap, memo):
-        if i == len(seq1.sequence):
-            memo[(i, j)] = (len(seq2.sequence) - j) * gap
-            return memo[(i, j)]
+    first = seq1.sequence
+    second = seq2.sequence
+    scores = [[0] * (len(second) + 1) for _ in range(len(first) + 1)]
+    for i in range(len(first)):
+        scores[i][-1] = (len(first) - i) * gap
+    for j in range(len(second)):
+        scores[-1][j] = (len(second) - j) * gap
 
-        if j == len(seq2.sequence):
-            memo[(i, j)] = (len(seq1.sequence) - i) * gap
-            return memo[(i, j)]
-
-        if (i,j) in memo:
-            return memo[(i,j)]
-
-        if seq1.sequence[i] == seq2.sequence[j]:
-            score = match
-
-        else:
-            score = mismatch
-
-        diagonal_score = align(seq1,seq2,i+1,j+1,match, mismatch,gap,memo) + score
-        gap_seq2 = align(seq1, seq2, i + 1, j, match, mismatch, gap, memo) + gap
-        gap_seq1 = align(seq1, seq2, i, j+1, match, mismatch, gap, memo) + gap
-
-        result = max(diagonal_score,gap_seq1,gap_seq2)
-
-        memo[(i,j)] = result
-        return memo[(i,j)]
-
-    memo = dict()
-    align(seq1, seq2, 0, 0, match, mismatch, gap, memo)
+    # Fill suffix scores so traceback keeps the original tie order from the start.
+    for i in reversed(range(len(first))):
+        for j in reversed(range(len(second))):
+            score = match if first[i].upper() == second[j].upper() else mismatch
+            scores[i][j] = max(scores[i + 1][j + 1] + score,
+                               scores[i + 1][j] + gap, scores[i][j + 1] + gap)
 
     i = 0
     j = 0
@@ -57,21 +42,21 @@ def global_alignment(seq1: Sequence, seq2: Sequence, match:int =1, mismatch:int 
     aligned_seq2 = ''
 
     while i < len(seq1.sequence) and j < len(seq2.sequence):
-        if seq1.sequence[i] == seq2.sequence[j]:
+        if first[i].upper() == second[j].upper():
             score = match
         else:
             score = mismatch
 
-        if memo[(i, j)] ==  memo[(i + 1, j + 1)] + score:
+        if scores[i][j] == scores[i + 1][j + 1] + score:
             aligned_seq1 += seq1.sequence[i]
             aligned_seq2 += seq2.sequence[j]
             i += 1
             j += 1
-        elif memo[(i, j)] == memo[(i + 1, j)] + gap:
+        elif scores[i][j] == scores[i + 1][j] + gap:
             aligned_seq1 += seq1.sequence[i]
             aligned_seq2 += '-'
             i += 1
-        elif memo[(i,j)] == memo[(i,j+1)] + gap:
+        else:
             aligned_seq1 += '-'
             aligned_seq2 += seq2.sequence[j]
             j+= 1
@@ -153,6 +138,13 @@ def multiple_alignment(sequences: list[Sequence], match: int = 1, mismatch: int 
 def local_alignment(seq1: Sequence, seq2: Sequence, match: int = 1, mismatch: int = -1,
                     gap: int = -1) -> tuple[str, str]:
     """Return one highest-scoring local alignment, or two empty strings for a score of zero."""
+    rows, _ = local_alignment_with_offsets(seq1, seq2, match, mismatch, gap)
+    return rows
+
+
+def local_alignment_with_offsets(seq1: Sequence, seq2: Sequence, match: int = 1, mismatch: int = -1,
+                                 gap: int = -1) -> tuple[tuple[str, str], tuple[int, int]]:
+    """Return local alignment rows and their zero-based starting offsets from traceback."""
     if seq1.molecule_type != seq2.molecule_type:
         raise ValueError('Sequences must have the same molecule type')
     if gap > 0:
@@ -166,7 +158,7 @@ def local_alignment(seq1: Sequence, seq2: Sequence, match: int = 1, mismatch: in
 
     for i, a in enumerate(first, start=1):
         for j, b in enumerate(second, start=1):
-            score = match if a == b else mismatch
+            score = match if a.upper() == b.upper() else mismatch
             scores[i][j] = max(0, scores[i - 1][j - 1] + score,
                                scores[i - 1][j] + gap, scores[i][j - 1] + gap)
             if scores[i][j] > best_score:
@@ -177,7 +169,7 @@ def local_alignment(seq1: Sequence, seq2: Sequence, match: int = 1, mismatch: in
     aligned_second = []
     i, j = best_i, best_j
     while scores[i][j] > 0:
-        score = match if first[i - 1] == second[j - 1] else mismatch
+        score = match if first[i - 1].upper() == second[j - 1].upper() else mismatch
         if scores[i][j] == scores[i - 1][j - 1] + score:
             aligned_first.append(first[i - 1])
             aligned_second.append(second[j - 1])
@@ -192,4 +184,5 @@ def local_alignment(seq1: Sequence, seq2: Sequence, match: int = 1, mismatch: in
             aligned_second.append(second[j - 1])
             j -= 1
 
-    return ''.join(reversed(aligned_first)), ''.join(reversed(aligned_second))
+    rows = ''.join(reversed(aligned_first)), ''.join(reversed(aligned_second))
+    return rows, (i, j)

@@ -139,3 +139,10 @@ def test_parse_fastq_preserves_quality_for_multiple_reads(tmp_path):
     assert reads[0].mean_quality() == 40.0
     assert reads[1].mean_quality() == 39.0
 
+
+
+def test_parse_fastq_rejects_mismatched_repeated_title(tmp_path):
+    path = tmp_path / "reads.fastq"
+    path.write_text("@first\nAC\n+second\nII\n")
+    with pytest.raises(InvalidFastqError):
+        parse_fastq(path)

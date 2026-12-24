@@ -1,4 +1,5 @@
 import re
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -148,6 +149,22 @@ def _validate_sequence_regions(document: Gff3Document, line_numbers: list[int]) 
                                    f"outside sequence-region {feature.seqid!r} {start}..{end}")
 
 
+def _validate_parent_links(features: list[Feature]) -> None:
+    graph = TopologicalSorter()
+    for feature in features:
+        parent = feature.parent
+        if feature.id and parent:
+            parents = parent if isinstance(parent, list) else [parent]
+            graph.add(feature.id, *parents)
+
+    try:
+        graph.prepare()
+    except CycleError as error:
+        # graphlib reports the cycle from parent to child.
+        cycle = " -> ".join(reversed(error.args[1]))
+        raise InvalidGff3Error(f"Parent cycle: {cycle}") from error
+
+
 def parse_gff3_document(path: Path) -> Gff3Document:
     """Read GFF3 annotations and any embedded FASTA records in a single pass.
 
@@ -217,6 +234,7 @@ def parse_gff3_document(path: Path) -> Gff3Document:
     if sequence_regions:
         _validate_sequence_regions(document, line_numbers)
 
+    _validate_parent_links(features)
     return document
 
 

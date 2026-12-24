@@ -1185,6 +1185,18 @@ reports that outcome. In Python, `seqforge.models.alignment.local_alignment`
 returns a pair of aligned strings, or two empty strings in that case.
 Local alignment accepts a zero or negative gap score.
 
+For two records, add `--details` to a global or local alignment:
+
+```bash
+seqforge align pair.fasta --local --details
+```
+
+Alignment scoring and identity ignore letter case. The aligned rows preserve the
+original letters. The report shows each record's 1-based inclusive interval and the percentage
+of its original sequence covered. Identity counts exact matches across all
+alignment columns, including columns with a gap in the denominator. The score
+uses the selected match, mismatch and gap values.
+
 The default scores are 1 for a match, -1 for a mismatch, and -1 for each gap.
 To adjust them for every pairwise step of the alignment:
 
@@ -1287,7 +1299,7 @@ Planned areas of development include:
 
 - Additional biological sequence formats
 - Region-based sequence analysis
-- Performance improvements
+- Reduce alignment memory use for large references. The current pairwise algorithms store a full score matrix and require O(m × n) memory for input lengths m and n.
 - Streaming support for large files
 - Further API and CLI refinement
 

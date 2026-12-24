@@ -581,3 +581,15 @@ def test_parse_gff3_rejects_invalid_wrap(tmp_path: Path, marker: str, start: int
 
     with pytest.raises(InvalidGff3Error, match="Line 4:"):
         parse_gff3_document(path)
+
+
+@pytest.mark.parametrize("attributes", [
+    ["ID=a;Parent=a"],
+    ["ID=a;Parent=root,b", "ID=b;Parent=c", "ID=c;Parent=a"],
+])
+def test_parse_gff3_rejects_parent_cycles(tmp_path: Path, attributes):
+    path = tmp_path / "cycle.gff3"
+    rows = [f"chr1\t.\tregion\t1\t8\t.\t+\t.\t{value}\n" for value in attributes]
+    path.write_text("##gff-version 3\n" + "".join(rows))
+    with pytest.raises(InvalidGff3Error, match="Parent cycle"):
+        parse_gff3(path)

@@ -208,3 +208,9 @@ def test_local_alignment_rejects_mixed_molecule_types():
     rna = Sequence(id="rna", sequence="AC", molecule_type=MoleculeType.RNA)
     with pytest.raises(ValueError, match="same molecule type"):
         local_alignment(dna, rna)
+
+
+def test_global_alignment_handles_long_reference():
+    first = Sequence(id="a", sequence="A" * 1200)
+    second = Sequence(id="b", sequence="aaaa")
+    assert global_alignment(first, second) == ("A" * 1200, "aaaa" + "-" * 1196)

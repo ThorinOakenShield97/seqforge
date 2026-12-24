@@ -2639,3 +2639,49 @@ def test_align_local_requires_two_sequences(tmp_path: Path, records: str):
     result = CliRunner().invoke(app, ["align", str(path), "--local"])
     assert result.exit_code == 1
     assert "exactly two sequences" in result.stderr
+
+
+def test_local_alignment_details(tmp_path: Path):
+    path = tmp_path / "pair.fasta"
+    path.write_text(">first\nGGACGTCC\n>second\nTTACAGTAA\n")
+    result = CliRunner().invoke(app, ["align", str(path), "--local", "--details", "--match", "2"])
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == [
+        "AC-GT", "ACAGT", "first: 3-6 of 8 (50.0% coverage)",
+        "second: 3-7 of 9 (55.6% coverage)", "Identity: 4/5 (80.0%)", "Score: 7",
+    ]
+
+
+def test_global_alignment_details(tmp_path: Path):
+    path = tmp_path / "pair.fasta"
+    path.write_text(">first\nACG\n>second\nATG\n")
+    result = CliRunner().invoke(app, ["align", str(path), "--details", "--mismatch", "0"])
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == [
+        "ACG", "ATG", "first: 1-3 of 3 (100.0% coverage)",
+        "second: 1-3 of 3 (100.0% coverage)", "Identity: 2/3 (66.7%)", "Score: 2",
+    ]
+
+
+def test_alignment_details_require_a_pair():
+    result = CliRunner().invoke(app, ["align", "ACGT", "--details"])
+    assert result.exit_code == 1
+    assert "exactly two sequences" in result.stderr
+
+
+def test_local_details_without_positive_score(tmp_path: Path):
+    path = tmp_path / "pair.fasta"
+    path.write_text(">first\nAA\n>second\nCC\n")
+    result = CliRunner().invoke(app, ["align", str(path), "--local", "--details"])
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == ["No positive-scoring local alignment.", "Score: 0"]
+
+
+@pytest.mark.parametrize("options", [[], ["--local"]])
+def test_align_details_ignores_case_and_keeps_input_letters(tmp_path: Path, options):
+    path = tmp_path / "pair.fastq"
+    path.write_text("@first description\nACGT\n+first description\nIIII\n@second\nacgt\n+\nIIII\n")
+    result = CliRunner().invoke(app, ["align", str(path), "--details", *options])
+    assert result.exit_code == 0
+    assert result.stdout.splitlines()[:2] == ["ACGT", "acgt"]
+    assert result.stdout.splitlines()[-2:] == ["Identity: 4/4 (100.0%)", "Score: 4"]
