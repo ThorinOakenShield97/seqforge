@@ -726,6 +726,16 @@ SeqForge prints the path to the top-ranked mmCIF model and saves its confidence
 summary alongside it. If you prepared the job with `--output`, use the same
 directory here. Importing the same download again returns the saved model path.
 
+To explore the imported protein, pass that mmCIF path to the viewer:
+
+```bash
+seqforge protein view "predictions/<job-id>/result/model_0.cif"
+```
+
+Open the printed HTML path in a browser to rotate and zoom the alpha-carbon
+trace offline. The HTML embeds the coordinates. Use `--output view.html` to
+choose a new destination. Existing files are preserved.
+
 ## Filtering from the CLI
 
 The `filter` command supports length, motif, and FASTQ quality criteria.

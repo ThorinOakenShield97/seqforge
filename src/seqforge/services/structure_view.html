@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MODEL_NAME · SeqForge</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #101e26; color: #ebf4f3; font: 1rem system-ui, sans-serif }
+  main { max-width: 76rem; margin: auto; padding: 1.5rem }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 1rem }
+  h1 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere }
+  p { color: #b6cccd }
+  canvas { display: block; width: 100%; height: 70vh; background: #152932; border-radius: .6rem; touch-action: none; cursor: grab }
+  canvas:active { cursor: grabbing }
+  button { padding: .5rem .85rem; border: 1px solid #87a7ab; border-radius: .4rem; color: inherit; background: transparent }
+</style>
+<main>
+<header><h1>MODEL_NAME</h1><button id="reset">Reset view</button></header>
+<p id="summary"></p>
+<canvas tabindex="0" aria-label="Interactive alpha-carbon trace" aria-describedby="controls"></canvas>
+<p id="controls">Drag or use the arrow keys to rotate. Scroll or use + and − to zoom.</p>
+</main>
+<script>
+const points = MODEL_POINTS;
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+document.querySelector('#summary').textContent = 'Alpha-carbon trace · ' + points.length + ' residues';
+const center = [1, 2, 3].map(axis => points.reduce((sum, p) => sum + p[axis], 0) / points.length);
+const trace = points.map(([id, x, y, z]) => [id, x-center[0], y-center[1], z-center[2]]);
+const radius = trace.reduce((r, p) => Math.max(r, Math.hypot(p[1], p[2], p[3])), 1);
+let yaw = 0, pitch = 0, zoom = 1;
+
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, pixel = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w * pixel);
+  canvas.height = Math.round(h * pixel);
+  ctx.setTransform(pixel, 0, 0, pixel, 0, 0);
+  const scale = Math.min(w, h) * .43 * zoom / radius;
+  const projected = trace.map(([id, x, y, z]) => {
+    const rx = x * Math.cos(yaw) + z * Math.sin(yaw);
+    const rz = z * Math.cos(yaw) - x * Math.sin(yaw);
+    const ry = y * Math.cos(pitch) - rz * Math.sin(pitch);
+    return {id, x: w/2 + rx*scale, y: h/2 - ry*scale, z: y*Math.sin(pitch) + rz*Math.cos(pitch)};
+  });
+  const shapes = [];
+  projected.forEach((p, i) => {
+    const prev = projected[i-1];
+    if (prev && p.id === prev.id + 1) shapes.push({p, prev, depth: (prev.z+p.z)/2});
+    shapes.push({p, depth: p.z});
+  });
+  shapes.sort((a,b) => a.depth-b.depth);
+  for (const {p, prev, depth} of shapes) {
+    const color = 'hsl(170, 55%, ' + (55 + 19*depth/radius) + '%)';
+    ctx.beginPath();
+    if (prev) {
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    } else {
+      ctx.arc(p.x, p.y, 3.5, 0, 2*Math.PI);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+}
+
+function magnify(factor) { zoom = Math.max(.2, Math.min(12, zoom * factor)); }
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); canvas.focus(); };
+canvas.onpointermove = e => {
+  if (!canvas.hasPointerCapture(e.pointerId)) return;
+  yaw += e.movementX * .012;
+  pitch += e.movementY * .012;
+  draw();
+};
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  magnify(e.deltaY < 0 ? 1.12 : 1/1.12);
+  draw();
+}, {passive: false});
+canvas.onkeydown = e => {
+  switch (e.key) {
+    case 'ArrowLeft': yaw -= .12; break;
+    case 'ArrowRight': yaw += .12; break;
+    case 'ArrowUp': pitch -= .12; break;
+    case 'ArrowDown': pitch += .12; break;
+    case '+': case '=': magnify(1.12); break;
+    case '-': magnify(1/1.12); break;
+    default: return;
+  }
+  e.preventDefault();
+  draw();
+};
+document.querySelector('#reset').onclick = () => { yaw = pitch = 0; zoom = 1; draw(); };
+new ResizeObserver(draw).observe(canvas);
+draw();
+</script>
+</html>

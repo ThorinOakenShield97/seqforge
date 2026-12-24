@@ -5,7 +5,7 @@ from seqforge.commands.gc import gc
 from seqforge.commands.gff3 import children, feature, parents, region, summary
 from seqforge.commands.translate import translate
 from seqforge.commands.orf import orf
-from seqforge.commands.protein import prepare, import_result
+from seqforge.commands.protein import prepare, import_result, view
 from seqforge.commands.stats import stats
 from seqforge.commands.transcribe import transcribe
 from seqforge.commands.kmer import kmer
@@ -57,6 +57,7 @@ app.command("orf")(orf)
 
 protein_app.command("prepare")(prepare)
 protein_app.command("import")(import_result)
+protein_app.command("view")(view)
 
 app.command('reverse-transcribe')(reverse_transcribe)
 

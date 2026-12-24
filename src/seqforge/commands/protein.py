@@ -8,6 +8,7 @@ from seqforge.commands.input import FASTQ_EXTENSIONS
 from seqforge.exceptions import IncompatibleProviderInputError, InvalidFastaError, InvalidProteinError, InvalidPredictionResultError
 from seqforge.services.prediction_jobs import prepare_alphafold_batch, prepare_alphafold_sequence
 from seqforge.services.prediction_results import import_alphafold_result
+from seqforge.services.structure_view import write_structure_view
 
 
 def prepare(
@@ -60,3 +61,18 @@ def import_result(
         typer.echo(f'Error: {error}', err=True)
         raise typer.Exit(code=1)
     typer.echo(str(result.structure_path))
+
+
+def view(
+    model: Annotated[Path, typer.Argument(help="Imported single-chain mmCIF model.")],
+    output: Annotated[Path | None, typer.Option(help="New HTML file for the viewer.")] = None,
+) -> None:
+    """Create an interactive 3D view to open in your browser."""
+    if output is None:
+        output = model.with_suffix('.html')
+    try:
+        write_structure_view(model, output)
+    except (OSError, ValueError) as error:
+        typer.echo(f'Error: {error}', err=True)
+        raise typer.Exit(code=1)
+    typer.echo(str(output))

@@ -100,3 +100,28 @@ def test_concurrent_imports_keep_one_result_and_reject_a_conflict(tmp_path: Path
         import_alphafold_result(archive, tmp_path)
     assert list(job.request_path.parent.rglob("*.cif")) == [first.structure_path]
     assert first.structure_path.read_bytes() == MODEL
+
+
+def test_view_imported_structure(tmp_path: Path) -> None:
+    job = prepare_alphafold_sequence("ACDE", tmp_path)
+    archive = tmp_path / "download.zip"
+    write_download(archive, job)
+    model = import_alphafold_result(archive, tmp_path).structure_path
+    output = tmp_path / "structure.html"
+    result = CliRunner().invoke(app, ["protein", "view", str(model), "--output", str(output)])
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout.strip() == str(output)
+    page = output.read_text()
+    assert "<canvas" in page
+    assert "[1, 1.0, 2.0, 3.0]" in page
+    assert model.read_bytes() == MODEL
+
+
+def test_view_requires_alpha_carbon_coordinates(tmp_path: Path) -> None:
+    model = tmp_path / "model.cif"
+    model.write_bytes(MODEL.replace(b" CA ", b" CB "))
+    result = CliRunner().invoke(app, ["protein", "view", str(model)])
+    assert result.exit_code == 1
+    assert "alpha-carbon" in result.stderr
+    assert not model.with_suffix(".html").exists()
