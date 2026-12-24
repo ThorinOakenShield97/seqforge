@@ -1,0 +1,14 @@
+{
+  "job_id": "69132040437340c7a4a2641dc86b5208",
+  "batch_id": "c0185d52dedc4d4e9a680ecfffd5a7e2",
+  "sequence_id": "1AO6_1|Chains A, B|SERUM ALBUMIN|Homo sapiens (9606)",
+  "record_index": 1,
+  "request_path": "request.json",
+  "provider": "alphafoldserver",
+  "status": "completed",
+  "result": {
+    "structure_path": "result/model_0.cif",
+    "summary_path": "result/summary_confidences_0.json",
+    "format": "mmcif"
+  }
+}

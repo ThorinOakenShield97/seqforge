@@ -90,14 +90,14 @@ function draw() {
   function collect(rows, ref) { rows.forEach((p, i) => {
     const prev = rows[i-1];
     if (prev && p.id === prev.id + 1) shapes.push({p, prev, ref, depth: (prev.z+p.z)/2});
-    shapes.push({p, ref, depth: p.z});
+    if (!ref) shapes.push({p, ref, depth: p.z});
   }); }
   collect(projected, false);
   if (reference && showReference.checked) collect(refTrace.map(project), true);
   shapes.sort((a,b) => a.depth-b.depth);
   for (const {p, prev, depth, ref} of shapes) {
     let color = 'hsl(170, 55%, ' + (55 + 19*depth/radius) + '%)';
-    if (ref) color = '#dd8aaa';
+    if (ref) color = 'rgba(242, 151, 188, 0.6)';
     else if (mode.value === 'confidence') color = confidenceColour(residues[p.id][1]);
     ctx.globalAlpha = !ref && interval && (p.id < interval[0] || p.id > interval[1]) ? .16 : 1;
     ctx.beginPath();
@@ -105,7 +105,7 @@ function draw() {
       ctx.moveTo(prev.x, prev.y);
       ctx.lineTo(p.x, p.y);
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = ref ? 1.25 : 2.5;
       ctx.stroke();
     } else {
       ctx.arc(p.x, p.y, 3.5, 0, 2*Math.PI);
