@@ -13,21 +13,64 @@
   canvas { display: block; width: 100%; height: 70vh; background: #152932; border-radius: .6rem; touch-action: none; cursor: grab }
   canvas:active { cursor: grabbing }
   button { padding: .5rem .85rem; border: 1px solid #87a7ab; border-radius: .4rem; color: inherit; background: transparent }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: .8rem }
+  select, input { font: inherit; padding: .3rem; }
+  input[type=number] { width: 5rem }
+  #legend span { border-left: .75rem solid var(--swatch); padding-left: .3rem; margin-right: .8rem }
+  #selection { display: block; min-height: 1.5rem; margin-top: .5rem }
 </style>
 <main>
 <header><h1>MODEL_NAME</h1><button id="reset">Reset view</button></header>
 <p id="summary"></p>
+<div class="toolbar">
+<label>Colour <select id="mode"><option value="chain">Chain</option><option value="confidence">Confidence</option></select></label>
+<form id="range"><label>From <input id="start" type="number" required></label>
+<label>to <input id="end" type="number" required></label>
+<button>Highlight</button> <button type="button" id="clear">Clear</button></form>
+<label id="overlay" hidden><input type="checkbox" checked id="show-reference"> Show reference (pink)</label>
+</div>
+<p id="legend" hidden>Cα pLDDT · <span style="--swatch:#0053d6">≥90</span><span style="--swatch:#65cbf3">70–&lt;90</span><span style="--swatch:#ffdb13">50–&lt;70</span><span style="--swatch:#ff7d45">&lt;50</span><span style="--swatch:#a7afb4">Unavailable</span></p>
+<p id="fit" hidden></p>
 <canvas tabindex="0" aria-label="Interactive alpha-carbon trace" aria-describedby="controls"></canvas>
-<p id="controls">Drag or use the arrow keys to rotate. Scroll or use + and − to zoom.</p>
+<output id="selection" aria-live="polite"></output>
+<p id="controls">Click a residue to inspect it. Drag or use the arrow keys to rotate. Scroll or use + and − to zoom.</p>
 </main>
 <script>
 const points = MODEL_POINTS;
+const {residues, reference} = MODEL_DATA;
+const mode = document.querySelector('#mode');
+const selection = document.querySelector('#selection');
+const start = document.querySelector('#start'), end = document.querySelector('#end');
+const showReference = document.querySelector('#show-reference');
+for (const input of [start, end]) {
+  input.min = points[0][0];
+  input.max = points[points.length-1][0];
+}
+mode.options[1].disabled = !Object.values(residues).some(([,score]) => score !== null);
+if (reference) {
+  document.querySelector('#overlay').hidden = false;
+  const fit = document.querySelector('#fit');
+  fit.hidden = false;
+  fit.textContent = 'Reference chain ' + reference.chain + ' · ' + reference.matched +
+    ' matched Cα atoms · RMSD ' + reference.rmsd.toFixed(2) + ' Å';
+}
+let selected = null, interval = null, projected = [];
+function confidenceColour(score) {
+  if (score === null) return '#a7afb4';
+  if (score >= 90) return '#0053d6';
+  if (score >= 70) return '#65cbf3';
+  if (score >= 50) return '#ffdb13';
+  return '#ff7d45';
+}
+
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 document.querySelector('#summary').textContent = 'Alpha-carbon trace · ' + points.length + ' residues';
 const center = [1, 2, 3].map(axis => points.reduce((sum, p) => sum + p[axis], 0) / points.length);
-const trace = points.map(([id, x, y, z]) => [id, x-center[0], y-center[1], z-center[2]]);
-const radius = trace.reduce((r, p) => Math.max(r, Math.hypot(p[1], p[2], p[3])), 1);
+const centered = rows => rows.map(([id, x, y, z]) => [id, x-center[0], y-center[1], z-center[2]]);
+const trace = centered(points);
+const refTrace = reference ? centered(reference.points) : [];
+const radius = trace.concat(refTrace).reduce((r, p) => Math.max(r, Math.hypot(p[1], p[2], p[3])), 1);
 let yaw = 0, pitch = 0, zoom = 1;
 
 function draw() {
@@ -36,21 +79,27 @@ function draw() {
   canvas.height = Math.round(h * pixel);
   ctx.setTransform(pixel, 0, 0, pixel, 0, 0);
   const scale = Math.min(w, h) * .43 * zoom / radius;
-  const projected = trace.map(([id, x, y, z]) => {
+  const project = ([id, x, y, z]) => {
     const rx = x * Math.cos(yaw) + z * Math.sin(yaw);
     const rz = z * Math.cos(yaw) - x * Math.sin(yaw);
     const ry = y * Math.cos(pitch) - rz * Math.sin(pitch);
     return {id, x: w/2 + rx*scale, y: h/2 - ry*scale, z: y*Math.sin(pitch) + rz*Math.cos(pitch)};
-  });
+  };
+  projected = trace.map(project);
   const shapes = [];
-  projected.forEach((p, i) => {
-    const prev = projected[i-1];
-    if (prev && p.id === prev.id + 1) shapes.push({p, prev, depth: (prev.z+p.z)/2});
-    shapes.push({p, depth: p.z});
-  });
+  function collect(rows, ref) { rows.forEach((p, i) => {
+    const prev = rows[i-1];
+    if (prev && p.id === prev.id + 1) shapes.push({p, prev, ref, depth: (prev.z+p.z)/2});
+    shapes.push({p, ref, depth: p.z});
+  }); }
+  collect(projected, false);
+  if (reference && showReference.checked) collect(refTrace.map(project), true);
   shapes.sort((a,b) => a.depth-b.depth);
-  for (const {p, prev, depth} of shapes) {
-    const color = 'hsl(170, 55%, ' + (55 + 19*depth/radius) + '%)';
+  for (const {p, prev, depth, ref} of shapes) {
+    let color = 'hsl(170, 55%, ' + (55 + 19*depth/radius) + '%)';
+    if (ref) color = '#dd8aaa';
+    else if (mode.value === 'confidence') color = confidenceColour(residues[p.id][1]);
+    ctx.globalAlpha = !ref && interval && (p.id < interval[0] || p.id > interval[1]) ? .16 : 1;
     ctx.beginPath();
     if (prev) {
       ctx.moveTo(prev.x, prev.y);
@@ -64,16 +113,62 @@ function draw() {
       ctx.fill();
     }
   }
+  ctx.globalAlpha = 1;
+  const picked = projected.find(p => p.id === selected);
+  if (picked) {
+    ctx.beginPath();
+    ctx.arc(picked.x, picked.y, 7, 0, 2*Math.PI);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
 }
 
+mode.onchange = () => { document.querySelector('#legend').hidden = mode.value !== 'confidence'; draw(); };
+showReference.onchange = draw;
+document.querySelector('#range').onsubmit = e => {
+  e.preventDefault();
+  if (+start.value > +end.value) {
+    selection.textContent = 'The start must be at or before the end.';
+    return;
+  }
+  interval = [+start.value, +end.value];
+  selection.textContent = 'Highlighted residues ' + interval.join('–');
+  draw();
+};
+document.querySelector('#clear').onclick = () => {
+  selected = interval = null;
+  start.value = end.value = selection.textContent = '';
+  draw();
+};
 function magnify(factor) { zoom = Math.max(.2, Math.min(12, zoom * factor)); }
-canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); canvas.focus(); };
+let origin = null, dragged = false;
+canvas.onpointerdown = e => { origin = [e.clientX, e.clientY]; dragged = false; canvas.setPointerCapture(e.pointerId); canvas.focus(); };
 canvas.onpointermove = e => {
   if (!canvas.hasPointerCapture(e.pointerId)) return;
+  if (!origin) return;
+  if (Math.hypot(e.clientX-origin[0], e.clientY-origin[1]) > 3) dragged = true;
+  if (!dragged) return;
   yaw += e.movementX * .012;
   pitch += e.movementY * .012;
   draw();
 };
+canvas.onpointerup = e => {
+  if (!origin) return;
+  origin = null;
+  if (dragged) return;
+  const bounds = canvas.getBoundingClientRect();
+  const x = e.clientX-bounds.left, y = e.clientY-bounds.top;
+  const near = projected.filter(p => Math.hypot(p.x-x, p.y-y) <= 6).sort((a,b) => b.z-a.z);
+  selected = near.length ? near[0].id : null;
+  selection.textContent = '';
+  if (selected !== null) {
+    const [name, score] = residues[selected];
+    selection.textContent = name + ' ' + selected + ' · Cα pLDDT: ' + (score === null ? 'unavailable' : score.toFixed(2));
+  }
+  draw();
+};
+canvas.onpointercancel = () => { origin = null; };
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   magnify(e.deltaY < 0 ? 1.12 : 1/1.12);

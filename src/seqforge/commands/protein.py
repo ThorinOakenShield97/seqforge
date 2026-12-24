@@ -66,12 +66,14 @@ def import_result(
 def view(
     model: Annotated[Path, typer.Argument(help="Imported single-chain mmCIF model.")],
     output: Annotated[Path | None, typer.Option(help="New HTML file for the viewer.")] = None,
+    reference: Annotated[Path | None, typer.Option(help="Experimental structure to superpose.")] = None,
+    chain: Annotated[str | None, typer.Option(help="Reference chain identifier (author numbering).")] = None,
 ) -> None:
     """Create an interactive 3D view to open in your browser."""
     if output is None:
         output = model.with_suffix('.html')
     try:
-        write_structure_view(model, output)
+        write_structure_view(model, output, reference, chain)
     except (OSError, ValueError) as error:
         typer.echo(f'Error: {error}', err=True)
         raise typer.Exit(code=1)

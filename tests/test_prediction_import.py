@@ -125,3 +125,34 @@ def test_view_requires_alpha_carbon_coordinates(tmp_path: Path) -> None:
     assert result.exit_code == 1
     assert "alpha-carbon" in result.stderr
     assert not model.with_suffix(".html").exists()
+
+
+def test_view_reads_confidence_only_for_plddt_models(tmp_path: Path) -> None:
+    model = tmp_path / "model.cif"
+    atoms = MODEL.replace(b"_atom_site.Cartn_x", b"_atom_site.B_iso_or_equiv\n_atom_site.Cartn_x")
+    for i, score in enumerate([b"47.48", b".", b"98.65", b"?"], start=1):
+        field = f" A {i} ".encode()
+        atoms = atoms.replace(field, field + score + b" ")
+    for metric, expected in [(b"", "null"), (b"_ma_qa_metric.type pLDDT\n", "47.48")]:
+        model.write_bytes(atoms.replace(b"loop_", metric + b"loop_", 1))
+        output = tmp_path / f"{expected}.html"
+        result = CliRunner().invoke(app, ["protein", "view", str(model), "--output", str(output)])
+        assert result.exit_code == 0, result.output
+        assert f'"1": ["ALA", {expected}]' in output.read_text()
+        assert '"2": ["CYS", null]' in output.read_text()
+
+
+def test_view_superposes_matching_reference_residues(tmp_path: Path) -> None:
+    model = tmp_path / "model.cif"
+    model.write_bytes(MODEL.replace(b"3.0 4.0 5.0", b"3.0 4.0 6.0"))
+    ref = tmp_path / "experimental.pdb"
+    ref.write_text("ATOM      1  CA  ALA A   1       6.000   2.000   3.000  1.00 20.00           C\n"
+                   "ATOM      2  CA  CYS A   2       7.000   3.000   4.000  1.00 20.00           C\n"
+                   "ATOM      3  CA  ASP A   3       8.000   4.000   6.000  1.00 20.00           C\n")
+    result = CliRunner().invoke(app, ["protein", "view", str(model), "--reference", str(ref)])
+    assert result.exit_code == 0, result.output
+    page = model.with_suffix(".html").read_text()
+    data = json.loads(page.split("const {residues, reference} = ")[1].split(";\n")[0])
+    assert data["reference"]["matched"] == 3
+    assert data["reference"]["rmsd"] < 0.00001
+    assert data["reference"]["points"][0] == pytest.approx([1, 1, 2, 3])

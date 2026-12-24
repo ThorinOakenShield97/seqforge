@@ -736,6 +736,20 @@ Open the printed HTML path in a browser to rotate and zoom the alpha-carbon
 trace offline. The HTML embeds the coordinates. Use `--output view.html` to
 choose a new destination. Existing files are preserved.
 
+Choose **Confidence** to colour an AlphaFold model by Cα pLDDT. Click a residue
+to see its name, position and confidence. Enter an inclusive range to highlight
+a segment of the chain.
+
+To overlay an experimental structure, supply its local PDB or mmCIF file:
+
+```bash
+seqforge protein view model_0.cif --reference 1AO6.cif --chain A --output comparison.html
+```
+
+SeqForge aligns the observed protein sequences and fits matching Cα atoms from
+the first reference model. The viewer reports the number of matched residues and
+their RMSD in angstroms. The reference chain can be selected by its author ID.
+
 ## Filtering from the CLI
 
 The `filter` command supports length, motif, and FASTQ quality criteria.

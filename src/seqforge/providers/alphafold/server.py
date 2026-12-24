@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 from seqforge.exceptions import IncompatibleProviderInputError
@@ -47,6 +48,8 @@ def write_alphafold_request(request: PredictionRequest, path: Path, *, job_id: s
     AlphaFoldValidator().validate(request.sequence)
 
     name = request.job_name if request.job_name is not None else request.sequence.id
+    # Keep server labels short and portable. Job metadata retains the full FASTA title.
+    name = re.sub(r'[^A-Za-z0-9_-]+', '_', name)[:24].strip('_-') or 'protein'
     if job_id is not None:
         name = f'{job_id}_{name}'
 
