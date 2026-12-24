@@ -46,14 +46,16 @@ class Feature:
         return None
 
 
-def features_in_region(features: Iterable[Feature], seqid: str, start: int, end: int) -> list[Feature]:
+def features_in_region(features: Iterable[Feature], seqid: str, start: int, end: int,
+                       *, circular_length: int | None = None) -> list[Feature]:
     """Find annotation rows overlapping a 1-based inclusive region.
 
     Args:
         features: GFF3 annotations in input order.
         seqid: Reference sequence identifier to match exactly.
         start: First position in the query.
-        end: Last position in the query.
+        end: Last position in the query, extended past the length when crossing the origin.
+        circular_length: Length of the circular reference, if known.
 
     Returns:
         Matching features in input order, including those touching either endpoint.
@@ -69,9 +71,17 @@ def features_in_region(features: Iterable[Feature], seqid: str, start: int, end:
     if start > end:
         raise ValueError('Region start cannot exceed end')
 
+    if circular_length is not None and (start > circular_length or end - start >= circular_length):
+        raise ValueError('A circular query must start on the reference and span at most one full turn')
+
     results = []
     for feature in features:
-        if feature.seqid == seqid and feature.start <= end and feature.end >= start:
+        if feature.seqid != seqid:
+            continue
+        if feature.start <= end and feature.end >= start:
+            results.append(feature)
+        elif circular_length is not None and (feature.end - circular_length >= start
+                                              or end - circular_length >= feature.start):
             results.append(feature)
     return results
 

@@ -542,3 +542,42 @@ def test_parse_gff3_rejects_invalid_sequence_region(tmp_path: Path, region: str)
 
     with pytest.raises(InvalidGff3Error, match="Line 3:"):
         parse_gff3(path)
+
+
+@pytest.mark.parametrize("start,end", [(9, 10), (20, 21), (21, 21)])
+def test_parse_gff3_checks_late_sequence_region(tmp_path: Path, start: int, end: int) -> None:
+    path = tmp_path / "bounds.gff3"
+    path.write_text("##gff-version 3\n"
+                    "# Coordinates are checked against the matching reference.\n"
+                    f"chr1\t.\tgene\t{start}\t{end}\t.\t+\t.\t.\n"
+                    "##sequence-region chr1 10 20\n")
+
+    with pytest.raises(InvalidGff3Error, match=r"Line 3:.*chr1.*10\.\.20"):
+        parse_gff3(path)
+
+
+def test_parse_gff3_keeps_origin_crossing_coordinates(tmp_path: Path) -> None:
+    path = tmp_path / "circular.gff3"
+    path.write_text("##gff-version 3\n"
+                    "##sequence-region chr1 1 100\n"
+                    "chr1\t.\tgene\t95\t105\t.\t+\t.\t.\n"
+                    "chr1\t.\tregion\t1\t100\t.\t.\t.\tID=chr1;Is_circular=true\n"
+                    "chr2\t.\tgene\t100\t150\t.\t+\t.\t.\n")
+
+    assert [(f.start, f.end) for f in parse_gff3(path)] == [(95, 105), (1, 100), (100, 150)]
+
+
+@pytest.mark.parametrize("marker,start,end", [
+    ("chr1\t.\tregion\t1\t100\t.\t.\t.\tIs_circular=false", 95, 105),
+    ("chr1\t.\tregion\t10\t30\t.\t.\t.\tIs_circular=true", 95, 105),
+    ("chr2\t.\tregion\t1\t100\t.\t.\t.\tIs_circular=true", 95, 105),
+    ("chr1\t.\tregion\t1\t100\t.\t.\t.\tIs_circular=true", 101, 105),
+    ("chr1\t.\tregion\t1\t100\t.\t.\t.\tIs_circular=true", 95, 205),
+])
+def test_parse_gff3_rejects_invalid_wrap(tmp_path: Path, marker: str, start: int, end: int) -> None:
+    path = tmp_path / "bounds.gff3"
+    path.write_text(f"##gff-version 3\n##sequence-region chr1 1 100\n{marker}\n"
+                    f"chr1\t.\tgene\t{start}\t{end}\t.\t+\t.\t.\n")
+
+    with pytest.raises(InvalidGff3Error, match="Line 4:"):
+        parse_gff3_document(path)

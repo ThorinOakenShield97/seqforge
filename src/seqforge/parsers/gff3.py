@@ -132,6 +132,22 @@ def parse_gff3_line(line: str) -> Feature:
     return annotation
 
 
+def _validate_sequence_regions(document: Gff3Document, line_numbers: list[int]) -> None:
+    """Check declared bounds after reading all directives and circular landmarks."""
+    circular_lengths = document.circular_lengths
+    for feature, line_number in zip(document.features, line_numbers):
+        if feature.seqid not in document.sequence_regions:
+            continue
+        start, end = document.sequence_regions[feature.seqid]
+        max_end = end
+        if feature.seqid in circular_lengths:
+            # A feature crossing the origin can span up to one full reference.
+            max_end = feature.start + end - 1
+        if not start <= feature.start <= end or feature.end > max_end:
+            raise InvalidGff3Error(f"Line {line_number}: feature {feature.start}..{feature.end} "
+                                   f"outside sequence-region {feature.seqid!r} {start}..{end}")
+
+
 def parse_gff3_document(path: Path) -> Gff3Document:
     """Read GFF3 annotations and any embedded FASTA records in a single pass.
 
@@ -148,6 +164,7 @@ def parse_gff3_document(path: Path) -> Gff3Document:
         ValueError: If an embedded sequence is incompatible with the molecule type.
     """
     features = []
+    line_numbers = []
     sequences = []
     sequence_regions = {}
 
@@ -194,8 +211,13 @@ def parse_gff3_document(path: Path) -> Gff3Document:
             except InvalidGff3Error as error:
                 raise InvalidGff3Error(f"Line {line_number}: {error}") from error
             features.append(feature)
+            line_numbers.append(line_number)
 
-    return Gff3Document(features=features, sequences=sequences, sequence_regions=sequence_regions)
+    document = Gff3Document(features=features, sequences=sequences, sequence_regions=sequence_regions)
+    if sequence_regions:
+        _validate_sequence_regions(document, line_numbers)
+
+    return document
 
 
 def parse_gff3(path: Path) -> list[Feature]:

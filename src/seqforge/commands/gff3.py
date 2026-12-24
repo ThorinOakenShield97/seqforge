@@ -8,7 +8,7 @@ import typer
 
 from seqforge.exceptions import InvalidFastaError, InvalidGff3Error
 from seqforge.models.feature import Feature, children_of, count_features_by_type, features_in_region
-from seqforge.parsers.gff3 import parse_gff3
+from seqforge.parsers.gff3 import parse_gff3, parse_gff3_document
 
 
 def _output_table(table: StringIO, output: Path | None) -> None:
@@ -59,7 +59,9 @@ def region(
 ) -> None:
     """Show annotations overlapping a 1-based inclusive region in file order."""
     try:
-        matches = features_in_region(parse_gff3(path), seqid, start, end)
+        document = parse_gff3_document(path)
+        matches = features_in_region(document.features, seqid, start, end,
+                                     circular_length=document.circular_lengths.get(seqid))
         _output_features(matches, output)
     except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
         typer.echo(f'Error: {error}', err=True)

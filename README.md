@@ -670,6 +670,12 @@ Coordinates start at 1 and include both endpoints. Matching rows appear in file
 order as TSV, with decoded attributes in a JSON column. Use `--output region.tsv`
 to save the same table. An empty result contains just the header.
 
+For a reference with a declared sequence region and a full-length landmark marked
+`Is_circular=true`, queries include annotations on either side of the origin.
+On a 100-base reference, a feature at `95..105` matches a query at position 5.
+To query across the origin, use an extended end such as `99 102` for bases 99,
+100, 1 and 2. Each matching row appears once with its original coordinates.
+
 ## Finding direct children in GFF3
 
 ```bash
