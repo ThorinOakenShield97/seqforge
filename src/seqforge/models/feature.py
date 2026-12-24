@@ -121,3 +121,17 @@ def children_of(features: Iterable[Feature], parent_id: str) -> list[Feature]:
         if parent == parent_id or (isinstance(parent, list) and parent_id in parent):
             results.append(feature)
     return results
+
+
+def parents_of(features: list[Feature], feature_id: str) -> list[Feature]:
+    """Return all rows of the feature's direct parents in file order."""
+    parent_ids = set()
+    for feature in features:
+        if feature.id == feature_id:
+            parent = feature.parent
+            if isinstance(parent, list):
+                parent_ids.update(parent)
+            elif parent is not None:
+                parent_ids.add(parent)
+
+    return [feature for feature in features if feature.id in parent_ids]

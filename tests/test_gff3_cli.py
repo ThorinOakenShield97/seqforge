@@ -64,3 +64,27 @@ def test_region_finds_both_parts_of_a_circular_annotation(tmp_path: Path) -> Non
         assert [row["type"] for row in rows] == expected
         if "gene" in expected:
             assert (rows[0]["start"], rows[0]["end"]) == ("95", "105")
+
+
+def test_parents_lists_direct_parent_rows_in_file_order(tmp_path: Path) -> None:
+    path = tmp_path / "parents.gff3"
+    path.write_text("##gff-version 3\n"
+                    "chr1\t.\tmRNA\t1\t20\t.\t+\t.\tID=tx2;Parent=g\n"
+                    "chr1\t.\texon\t2\t5\t.\t+\t.\tID=e%201;Parent=tx1,tx2\n"
+                    "chr1\t.\texon\t8\t9\t.\t+\t.\tID=e%201;Parent=tx1,tx2\n"
+                    "chr1\t.\tmRNA\t2\t10\t.\t+\t.\tID=tx1;Parent=g\n"
+                    "chr1\t.\tgene\t1\t40\t.\t+\t.\tID=g\n"
+                    "chr1\t.\tmRNA\t25\t40\t.\t+\t.\tID=tx2;Parent=g\n")
+    output = tmp_path / "parents.tsv"
+    runner = CliRunner()
+    result = runner.invoke(app, ["gff3", "parents", str(path), "e 1", "--output", str(output)])
+
+    assert result.exit_code == 0
+    assert output.read_bytes() == result.stdout_bytes
+    rows = list(csv.DictReader(StringIO(result.stdout), delimiter="\t"))
+    assert [(row["type"], row["start"]) for row in rows] == [("mRNA", "1"), ("mRNA", "2"), ("mRNA", "25")]
+
+    for feature_id, expected in [("tx1", ["gene"]), ("g", []), ("unknown", [])]:
+        result = runner.invoke(app, ["gff3", "parents", str(path), feature_id])
+        assert result.exit_code == 0
+        assert [row["type"] for row in csv.DictReader(StringIO(result.stdout), delimiter="\t")] == expected

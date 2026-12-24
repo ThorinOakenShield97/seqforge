@@ -686,6 +686,15 @@ This lists every row whose `Parent` includes the exact ID `tx1`, including
 shared exons and individual segments of a split CDS. Use `--output children.tsv`
 to save the same table.
 
+## Finding direct parents in GFF3
+
+```bash
+seqforge gff3 parents annotations.gff3 exon1 --output parents.tsv
+```
+
+For a shared exon, this lists the transcript rows named in its `Parent` attribute
+in file order. If no parent rows match, the TSV contains just the header.
+
 ## Preparing proteins for AlphaFold Server
 
 ```bash

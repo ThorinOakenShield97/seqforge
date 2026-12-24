@@ -2,7 +2,7 @@ import typer
 
 from seqforge.commands.version import version
 from seqforge.commands.gc import gc
-from seqforge.commands.gff3 import children, region, summary
+from seqforge.commands.gff3 import children, parents, region, summary
 from seqforge.commands.translate import translate
 from seqforge.commands.orf import orf
 from seqforge.commands.protein import prepare, import_result
@@ -46,6 +46,7 @@ app.command("gc")(gc)
 gff3_app.command("summary")(summary)
 gff3_app.command("region")(region)
 gff3_app.command("children")(children)
+gff3_app.command("parents")(parents)
 
 app.command("kmer")(kmer)
 
