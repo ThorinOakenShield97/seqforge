@@ -12,6 +12,15 @@ MULTIVALUE_ATTRIBUTES = {'Parent', 'Alias', 'Note', 'Dbxref', 'Ontology_term'}
 SEQID_PATTERN = re.compile(r'(?:[a-zA-Z0-9.:^*$@!+_?|-]|%[0-9a-fA-F]{2})+')
 
 
+def _parse_seqid(value: str) -> str:
+    if not SEQID_PATTERN.fullmatch(value):
+        raise InvalidGff3Error(f'Invalid character or escape in seqid {value!r}')
+    try:
+        return unquote(value, errors='strict')
+    except UnicodeDecodeError as error:
+        raise InvalidGff3Error(f'Invalid UTF-8 in seqid {value!r}') from error
+
+
 def parse_gff3_line(line: str) -> Feature:
     """Parse the nine tab-separated columns of one GFF3 feature.
 
@@ -37,12 +46,7 @@ def parse_gff3_line(line: str) -> Feature:
 
 
 
-    if not SEQID_PATTERN.fullmatch(fields[0]):
-        raise InvalidGff3Error(f'Invalid character or escape in seqid {fields[0]!r}')
-    try:
-        seq_id = unquote(fields[0], errors='strict')
-    except UnicodeDecodeError as error:
-        raise InvalidGff3Error(f'Invalid UTF-8 in seqid {fields[0]!r}') from error
+    seq_id = _parse_seqid(fields[0])
     source = fields[1]
     feature_type = fields[2]
     start = fields[3]
@@ -135,8 +139,7 @@ def parse_gff3_document(path: Path) -> Gff3Document:
         path: Path to the GFF3 file.
 
     Returns:
-        The features and reference sequences, with an empty sequence list
-        when the file contains no FASTA section.
+        The features, embedded reference sequences and declared sequence regions.
 
     Raises:
         InvalidGff3Error: If the GFF3 structure or version directive is invalid.
@@ -146,6 +149,7 @@ def parse_gff3_document(path: Path) -> Gff3Document:
     """
     features = []
     sequences = []
+    sequence_regions = {}
 
     with open(path, "r", encoding="utf-8") as file:
         first = file.readline().strip()
@@ -160,7 +164,27 @@ def parse_gff3_document(path: Path) -> Gff3Document:
                 sequences = parse_fasta_records(file)
                 break
 
-            # Skip comments, directives and empty lines.
+            if re.match(r"^##sequence-region(?:[ \t]|$)", stripped):
+                fields = stripped.split()
+                if len(fields) != 4:
+                    raise InvalidGff3Error(f"Line {line_number}: expected ##sequence-region seqid start end")
+                try:
+                    seqid = _parse_seqid(fields[1])
+                    if not all(re.fullmatch(r"[0-9]+", value) for value in fields[2:]):
+                        raise ValueError
+                    start, end = int(fields[2]), int(fields[3])
+                except InvalidGff3Error as error:
+                    raise InvalidGff3Error(f"Line {line_number}: {error}") from error
+                except ValueError as error:
+                    raise InvalidGff3Error(f"Line {line_number}: expected integer sequence-region coordinates") from error
+                if start < 1 or end < start:
+                    raise InvalidGff3Error(f"Line {line_number}: invalid sequence-region interval {start}..{end}")
+                if seqid in sequence_regions:
+                    raise InvalidGff3Error(f"Line {line_number}: duplicate sequence-region for {seqid!r}")
+                sequence_regions[seqid] = (start, end)
+                continue
+
+            # Skip comments, other directives and empty lines.
             if stripped.startswith("#") or not stripped:
                 continue
 
@@ -171,7 +195,7 @@ def parse_gff3_document(path: Path) -> Gff3Document:
                 raise InvalidGff3Error(f"Line {line_number}: {error}") from error
             features.append(feature)
 
-    return Gff3Document(features=features, sequences=sequences)
+    return Gff3Document(features=features, sequences=sequences, sequence_regions=sequence_regions)
 
 
 def parse_gff3(path: Path) -> list[Feature]:

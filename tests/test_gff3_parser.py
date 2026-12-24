@@ -518,3 +518,27 @@ def test_parse_gff3_document_without_fasta(tmp_path: Path) -> None:
     document = parse_gff3_document(path)
     assert document.features[0].id == "g1"
     assert document.sequences == []
+
+
+def test_parse_gff3_document_retains_sequence_regions(tmp_path: Path) -> None:
+    path = tmp_path / "regions.gff3"
+    path.write_text("##gff-version 3\n"
+                    "##sequence-region chr%201 10 20\n"
+                    "##sequence-region\tchr2\t7\t7\n"
+                    "chr%201\t.\tgene\t10\t20\t.\t+\t.\tID=g1\n")
+
+    document = parse_gff3_document(path)
+    assert document.sequence_regions == {"chr 1": (10, 20), "chr2": (7, 7)}
+    assert document.features[0].seqid == "chr 1"
+
+
+@pytest.mark.parametrize("region", [
+    "chr2 1", "chr2 1 5 extra", "chr2 start 5", "chr2 0 5",
+    "chr2 6 5", "chr%ZZ 1 5", "chr%FF 1 5", "%63hr1 1 5",
+])
+def test_parse_gff3_rejects_invalid_sequence_region(tmp_path: Path, region: str) -> None:
+    path = tmp_path / "regions.gff3"
+    path.write_text(f"##gff-version 3\n##sequence-region chr1 1 5\n##sequence-region {region}\n")
+
+    with pytest.raises(InvalidGff3Error, match="Line 3:"):
+        parse_gff3(path)
