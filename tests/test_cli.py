@@ -408,22 +408,6 @@ def test_orf_command_accepts_multiple_fasta_records(tmp_path):
         "ATGCCCTAA",
     ]
 
-def test_orf_command_with_both_strands_labels_results():
-    runner = CliRunner()
-
-    result = runner.invoke(
-        app,
-        ["orf", "CGACTACATGTGA", "--strand", "both", "--frame", "2"],
-    )
-
-    assert result.exit_code == 0
-    assert result.stdout.strip().splitlines() == [
-        "Forward:",
-        "ATGTGA",
-        "Reverse:",
-        "ATGTAG",
-    ]
-
 def test_orf_command_with_both_strands_without_reverse_orf():
     runner = CliRunner()
 

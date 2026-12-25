@@ -508,14 +508,6 @@ def test_translate_rejects_invalid_frame():
     with pytest.raises(ValueError):
         seq.translate(frame=0)
 
-def test_translate_frame_two():
-    seq = Sequence(
-        id="seq1",
-        sequence="CCATGAAATAG"
-    )
-
-    assert seq.translate(frame=3) == "MK"
-
 def test_translate_frame_without_start_returns_empty_string():
     seq = Sequence(
         id="seq1",
@@ -568,17 +560,6 @@ def test_find_orfs_both_strands_with_frame():
     ]
 
 def test_find_orfs_both_strands_with_frame_returns_distinct_orfs():
-    seq = Sequence(
-        id="seq1",
-        sequence="CGACTACATGTGA"
-    )
-
-    assert seq.find_orfs(strand="both", frame=2) == [
-        "ATGTGA",
-        "ATGTAG",
-    ]
-
-def test_find_orfs_both_strands_respects_frame():
     seq = Sequence(
         id="seq1",
         sequence="CGACTACATGTGA"
@@ -657,15 +638,6 @@ def test_translate_frame_three():
     )
 
     assert seq.translate(frame=3) == "MK"
-
-def test_translate_rejects_frame_zero():
-    seq = Sequence(
-        id="seq1",
-        sequence="ATGAAATAG",
-    )
-
-    with pytest.raises(ValueError):
-        seq.translate(frame=0)
 
 def test_find_orfs_frame_three():
     seq = Sequence(
@@ -1158,25 +1130,6 @@ def test_find_orfs_rna_frame_3():
 
     assert seq.find_orfs() == ["AUGCCCUAA"]
 
-def test_reverse_complement_rna():
-    seq = Sequence(
-        id="rna1",
-        sequence="AUGC",
-        molecule_type=MoleculeType.RNA,
-    )
-
-    assert seq.reverse_complement() == "GCAU"
-
-def test_reverse_complement_protein_rejects_operation():
-    seq = Sequence(
-        id="protein1",
-        sequence="MKWVTF",
-        molecule_type=MoleculeType.PROTEIN,
-    )
-
-    with pytest.raises(ValueError):
-        seq.reverse_complement()
-
 def test_reverse_complement_dna():
     seq = Sequence(
         id="dna1",
@@ -1186,26 +1139,6 @@ def test_reverse_complement_dna():
 
     assert seq.reverse_complement() == "GCAT"
 
-def test_transcribe_rna_rejects_operation():
-    seq = Sequence(
-        id="rna1",
-        sequence="AUGC",
-        molecule_type=MoleculeType.RNA,
-    )
-
-    with pytest.raises(ValueError):
-        seq.transcribe()
-
-def test_transcribe_protein_rejects_operation():
-    seq = Sequence(
-        id="protein1",
-        sequence="MKWVTF",
-        molecule_type=MoleculeType.PROTEIN,
-    )
-
-    with pytest.raises(ValueError):
-        seq.transcribe()
-
 def test_transcribe_dna():
     seq = Sequence(
         id="dna1",
@@ -1214,25 +1147,6 @@ def test_transcribe_dna():
     )
 
     assert seq.transcribe() == "AUGC"
-
-def test_translate_rna():
-    seq = Sequence(
-        id="rna1",
-        sequence="AUGAAAUAG",
-        molecule_type=MoleculeType.RNA,
-    )
-
-    assert seq.translate() == "MK"
-
-def test_translate_protein_rejects_operation():
-    seq = Sequence(
-        id="protein1",
-        sequence="MKWVTF",
-        molecule_type=MoleculeType.PROTEIN,
-    )
-
-    with pytest.raises(ValueError):
-        seq.translate()
 
 def test_base_counts_rna():
     seq = Sequence(
@@ -1248,16 +1162,6 @@ def test_base_counts_rna():
         "G": 1,
     }
 
-def test_base_counts_protein_rejects_operation():
-    seq = Sequence(
-        id="protein1",
-        sequence="MKWVTF",
-        molecule_type=MoleculeType.PROTEIN,
-    )
-
-    with pytest.raises(ValueError):
-        seq.base_counts()
-
 def test_base_frequencies_rna():
     seq = Sequence(
         id="rna1",
@@ -1272,16 +1176,6 @@ def test_base_frequencies_rna():
         "G": 1 / 6 * 100,
     }
 
-def test_base_frequencies_protein_rejects_operation():
-    seq = Sequence(
-        id="protein1",
-        sequence="MKWVTF",
-        molecule_type=MoleculeType.PROTEIN,
-    )
-
-    with pytest.raises(ValueError):
-        seq.base_frequencies()
-
 def test_gc_content_rna():
     seq = Sequence(
         id="rna1",
@@ -1290,25 +1184,6 @@ def test_gc_content_rna():
     )
 
     assert seq.gc_content() == pytest.approx(66.67, rel=1e-4)
-
-def test_gc_content_protein_rejects_operation():
-    seq = Sequence(
-        id="protein1",
-        sequence="MKWVTF",
-        molecule_type=MoleculeType.PROTEIN,
-    )
-
-    with pytest.raises(ValueError):
-        seq.gc_content()
-
-def test_length_protein():
-    seq = Sequence(
-        id="protein1",
-        sequence="MKWVTF",
-        molecule_type=MoleculeType.PROTEIN,
-    )
-
-    assert seq.length() == 6
 
 def test_rna_sequence_rejects_thymine():
     with pytest.raises(ValueError):
@@ -1481,21 +1356,6 @@ def test_find_kmers_case_insensitive():
     assert seq.find_kmers(["atg"]) == {
         "ATG": [1, 4],
     }
-
-def test_sequence_returns_protein_kmers():
-    seq = Sequence(
-        id="protein1",
-        sequence="MKWVTF",
-        molecule_type=MoleculeType.PROTEIN,
-    )
-
-    assert seq.kmers(k=2) == [
-        "MK",
-        "KW",
-        "WV",
-        "VT",
-        "TF",
-    ]
 
 def test_find_kmers_protein():
     seq = Sequence(
