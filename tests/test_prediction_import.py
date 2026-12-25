@@ -152,7 +152,32 @@ def test_view_superposes_matching_reference_residues(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["protein", "view", str(model), "--reference", str(ref)])
     assert result.exit_code == 0, result.output
     page = model.with_suffix(".html").read_text()
-    data = json.loads(page.split("const {residues, reference} = ")[1].split(";\n")[0])
+    data = json.loads(page.split("const {residues, reference, secondary} = ")[1].split(";\n")[0])
     assert data["reference"]["matched"] == 3
     assert data["reference"]["rmsd"] < 0.00001
     assert data["reference"]["points"][0] == pytest.approx([1, 1, 2, 3])
+
+
+
+def test_view_reads_secondary_structure_by_chain_and_label_position(tmp_path: Path):
+    model = tmp_path / "annotated.cif"
+    model.write_bytes(MODEL + b"""
+loop_
+_struct_conf.conf_type_id
+_struct_conf.beg_label_asym_id
+_struct_conf.beg_label_seq_id
+_struct_conf.end_label_asym_id
+_struct_conf.end_label_seq_id
+HELX_RH_AL_P A 1 A 2
+HELX_RH_AL_P B 4 B 4
+loop_
+_struct_sheet_range.beg_label_asym_id
+_struct_sheet_range.beg_label_seq_id
+_struct_sheet_range.end_label_asym_id
+_struct_sheet_range.end_label_seq_id
+A 3 A 3
+""")
+    result = CliRunner().invoke(app, ["protein", "view", str(model)])
+    assert result.exit_code == 0, result.output
+    page = model.with_suffix(".html").read_text()
+    assert '"secondary": {"1": "Alpha helix", "2": "Alpha helix", "3": "Beta strand"}' in page

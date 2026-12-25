@@ -23,13 +23,14 @@
 <header><h1>MODEL_NAME</h1><button id="reset">Reset view</button></header>
 <p id="summary"></p>
 <div class="toolbar">
-<label>Colour <select id="mode"><option value="chain">Chain</option><option value="confidence">Confidence</option></select></label>
+<label>Colour <select id="mode"><option value="chain">Chain</option><option value="confidence">Confidence</option><option value="secondary">Secondary structure</option></select></label>
 <form id="range"><label>From <input id="start" type="number" required></label>
 <label>to <input id="end" type="number" required></label>
 <button>Highlight</button> <button type="button" id="clear">Clear</button></form>
 <label id="overlay" hidden><input type="checkbox" checked id="show-reference"> Show reference (pink)</label>
 </div>
 <p id="legend" hidden>Cα pLDDT · <span style="--swatch:#0053d6">≥90</span><span style="--swatch:#65cbf3">70–&lt;90</span><span style="--swatch:#ffdb13">50–&lt;70</span><span style="--swatch:#ff7d45">&lt;50</span><span style="--swatch:#a7afb4">Unavailable</span></p>
+<p id="secondary-legend" hidden>Pink · α-helix　 Yellow · β-strand　 Blue · turn　 Grey · other or unassigned</p>
 <p id="fit" hidden></p>
 <canvas tabindex="0" aria-label="Interactive alpha-carbon trace" aria-describedby="controls"></canvas>
 <output id="selection" aria-live="polite"></output>
@@ -37,7 +38,7 @@
 </main>
 <script>
 const points = MODEL_POINTS;
-const {residues, reference} = MODEL_DATA;
+const {residues, reference, secondary} = MODEL_DATA;
 const mode = document.querySelector('#mode');
 const selection = document.querySelector('#selection');
 const start = document.querySelector('#start'), end = document.querySelector('#end');
@@ -46,6 +47,8 @@ for (const input of [start, end]) {
   input.min = points[0][0];
   input.max = points[points.length-1][0];
 }
+const structureColours = {'Alpha helix': '#ed7ba9', 'Beta strand': '#ffdb13', 'Turn': '#62baf0'};
+mode.options[2].disabled = !Object.keys(secondary).length;
 mode.options[1].disabled = !Object.values(residues).some(([,score]) => score !== null);
 if (reference) {
   document.querySelector('#overlay').hidden = false;
@@ -98,6 +101,7 @@ function draw() {
   for (const {p, prev, depth, ref} of shapes) {
     let color = 'hsl(170, 55%, ' + (55 + 19*depth/radius) + '%)';
     if (ref) color = 'rgba(242, 151, 188, 0.6)';
+    else if (mode.value === 'secondary') color = structureColours[secondary[p.id]] || '#98a3a6';
     else if (mode.value === 'confidence') color = confidenceColour(residues[p.id][1]);
     ctx.globalAlpha = !ref && interval && (p.id < interval[0] || p.id > interval[1]) ? .16 : 1;
     ctx.beginPath();
@@ -124,7 +128,11 @@ function draw() {
   }
 }
 
-mode.onchange = () => { document.querySelector('#legend').hidden = mode.value !== 'confidence'; draw(); };
+mode.onchange = () => {
+  document.querySelector('#legend').hidden = mode.value !== 'confidence';
+  document.querySelector('#secondary-legend').hidden = mode.value !== 'secondary';
+  draw();
+};
 showReference.onchange = draw;
 document.querySelector('#range').onsubmit = e => {
   e.preventDefault();
@@ -165,6 +173,7 @@ canvas.onpointerup = e => {
   if (selected !== null) {
     const [name, score] = residues[selected];
     selection.textContent = name + ' ' + selected + ' · Cα pLDDT: ' + (score === null ? 'unavailable' : score.toFixed(2));
+    if (secondary[selected]) selection.textContent += ' · ' + secondary[selected];
   }
   draw();
 };

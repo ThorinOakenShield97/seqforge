@@ -740,6 +740,15 @@ Choose **Confidence** to colour an AlphaFold model by Cα pLDDT. Click a residue
 to see its name, position and confidence. Enter an inclusive range to highlight
 a segment of the chain.
 
+Choose **Secondary structure** for models with annotated α-helices, β-strands
+or turns. For a coordinate-only prediction, DSSP 4 can produce an annotated
+copy before viewing it:
+
+```bash
+mkdssp --output-format mmcif model_0.cif annotated.cif
+seqforge protein view annotated.cif
+```
+
 To overlay an experimental structure, supply its local PDB or mmCIF file:
 
 ```bash
