@@ -57,7 +57,7 @@ def parse_gff3_line(line: str) -> Feature:
     if strand not in('+','-','.','?'):
         raise InvalidGff3Error('Invalid strand')
     phase = fields[7]
-    attributes = fields[8].strip().split(';')
+    attributes = fields[8].strip().removesuffix(';').split(';')
 
     try:
         start = int(start)

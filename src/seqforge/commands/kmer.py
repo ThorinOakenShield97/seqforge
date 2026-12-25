@@ -32,7 +32,7 @@ def kmer(sequence: str, k:int | None = None, find: list[str] | None = None, coun
         results = resolve_input(sequence, molecule_type)
         for record in results.records:
           if isinstance(record, FastqRead):
-               seq = Sequence(id = record.id, sequence = record.sequence)
+               seq = Sequence(id = record.id, sequence = record.sequence, molecule_type = molecule_type)
                print(f"@{record.id}")
 
           elif results.source == InputSource.FASTA:

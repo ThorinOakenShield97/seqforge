@@ -39,8 +39,9 @@ def test_prediction_request_rejects_non_protein_sequence() -> None:
 
 
 @pytest.mark.parametrize("residue", ["X", "ß"])
-def test_prediction_request_rejects_invalid_residue_with_string_molecule_type(residue: str) -> None:
-    seq = Sequence(id="protein1", sequence="ACD" + residue, molecule_type="protein")
+def test_prediction_request_rechecks_residues_after_sequence_changes(residue: str) -> None:
+    seq = Sequence(id="protein1", sequence="ACDE", molecule_type="protein")
+    seq.sequence = "ACD" + residue
 
     with pytest.raises(InvalidProteinError):
         PredictionRequest(sequence=seq)

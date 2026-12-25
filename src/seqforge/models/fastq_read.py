@@ -15,7 +15,7 @@ class FastqRead:
             raise ValueError("Sequence and quality must have the same length.")
         if not self.sequence:
             raise ValueError("Sequence cannot be empty.")
-        if any(ord(char) < 33 for char in self.quality):
+        if any(not 33 <= ord(char) <= 126 for char in self.quality):
             raise ValueError("Invalid FASTQ quality character.")
 
     def quality_scores(self) -> list[int]:

@@ -22,13 +22,9 @@ DNA_COMPLEMENTS = {
     'N': 'N'
 }
 
-RNA_COMPLEMENTS = {
-    'A': 'U',
-    'U': 'A',
-    'G': 'C',
-    'C': 'G',
-    'N': 'N'
-}
+RNA_COMPLEMENTS = DNA_COMPLEMENTS.copy()
+del RNA_COMPLEMENTS['T']
+RNA_COMPLEMENTS.update({'A': 'U', 'U': 'A'})
 
 
 CODON_TABLE = {
@@ -130,25 +126,26 @@ class Sequence:
 
     def __post_init__(self):
 
-        if isinstance(self.molecule_type, MoleculeType):
-
-            if self.molecule_type == MoleculeType.RNA:
-                if 'T' in self.sequence.upper():
-                    raise ValueError('RNA must not have Ts')
-            elif self.molecule_type == MoleculeType.DNA:
-                if 'U' in self.sequence.upper():
-                        raise ValueError('DNA must not have Us')
-            elif self.molecule_type == MoleculeType.PROTEIN:
-                for letter in self.sequence.upper():
-                    if letter not in AMINOACIDS:
-                        raise ValueError('Not Valid Aminoacid in Protein')
-                    
-        elif isinstance(self.molecule_type, str):
-            self.molecule_type = self.molecule_type.lower()
-            self.molecule_type = MoleculeType(self.molecule_type)
-        else:
+        if isinstance(self.molecule_type, str):
+            self.molecule_type = MoleculeType(self.molecule_type.lower())
+        elif not isinstance(self.molecule_type, MoleculeType):
             raise ValueError('Invalid molecule type')
 
+        if self.molecule_type == MoleculeType.RNA:
+            if 'T' in self.sequence.upper():
+                raise ValueError('RNA must not have Ts')
+        elif self.molecule_type == MoleculeType.DNA:
+            if 'U' in self.sequence.upper():
+                raise ValueError('DNA must not have Us')
+        if self.molecule_type in (MoleculeType.DNA, MoleculeType.RNA):
+            alphabet = DNA_COMPLEMENTS if self.molecule_type == MoleculeType.DNA else RNA_COMPLEMENTS
+            for letter in self.sequence:
+                if not letter.isascii() or letter.upper() not in alphabet:
+                    raise ValueError(f'Invalid {self.molecule_type.name} base {letter!r} in {self.id!r}')
+        elif self.molecule_type == MoleculeType.PROTEIN:
+            for letter in self.sequence.upper():
+                if letter not in AMINOACIDS:
+                    raise ValueError('Not Valid Aminoacid in Protein')
 
     def length(self) -> int:
         """Return the length of the sequence."""

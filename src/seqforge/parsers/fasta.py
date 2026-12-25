@@ -34,35 +34,9 @@ def parse_fasta(path: Path, molecule_type: MoleculeType = MoleculeType.DNA) -> l
         InvalidFastaError: If the FASTA structure is invalid.
         ValueError: If a parsed sequence is incompatible with molecule_type.
         """
-    records = []
-    current_id = None
-    with open(path,'r') as file:
-        current_seq = ''
-        for line in file: 
-            # A new FASTA record begins. Save the previous sequence before starting a new one.
-            if line.startswith('>'):
-                if len(current_seq) != 0:
-                    my_seq = Sequence(id = current_id, sequence = current_seq, molecule_type = molecule_type)
-                    records.append(my_seq)
-                    current_seq = ''
-                current_id = line[1:].strip()
-            else:
-                if current_id:
-                    current_seq += line.strip()
-                else:
-                    raise InvalidFastaError('Missing FASTA header.')
- 
+    with open(path, 'r') as file:
+        return parse_fasta_records(file, molecule_type)
 
-        # Save the last sequence after reaching the end of the file.
-        if len(current_seq) == 0:
-            raise InvalidFastaError('Missing sequence')
-        my_seq = Sequence(id = current_id, sequence = current_seq, molecule_type = molecule_type)
-        records.append(my_seq)
-
-        
-    return records
-
-    
 
 def parse_fasta_records(
     lines,
@@ -84,7 +58,7 @@ def parse_fasta_records(
             # Save the previous record before starting the next one.
             if current_id is not None:
                 if not current_seq:
-                    raise InvalidFastaError('Missing sequence')
+                    raise InvalidFastaError(f'Missing sequence for FASTA record {current_id!r}')
 
                 my_seq = Sequence(
                     id=current_id,
@@ -117,7 +91,7 @@ def parse_fasta_records(
 
     # The final record must contain sequence data.
     if not current_seq:
-        raise InvalidFastaError('Missing sequence')
+        raise InvalidFastaError(f'Missing sequence for FASTA record {current_id!r}')
 
     # Save the last record, which is not followed by another header.
     my_seq = Sequence(

@@ -593,3 +593,11 @@ def test_parse_gff3_rejects_parent_cycles(tmp_path: Path, attributes):
     path.write_text("##gff-version 3\n" + "".join(rows))
     with pytest.raises(InvalidGff3Error, match="Parent cycle"):
         parse_gff3(path)
+
+
+def test_gff3_accepts_final_attribute_separator():
+    row = "chr1\t.\tregion\t1\t10\t.\t+\t.\t"
+    assert parse_gff3_line(row + "ID=ref;Is_circular=true;").id == "ref"
+    for invalid in ("ID=ref;;", "ID=ref;;Name=ref", "ID=ref;Name=;"):
+        with pytest.raises(InvalidGff3Error):
+            parse_gff3_line(row + invalid)

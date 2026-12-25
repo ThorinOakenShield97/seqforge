@@ -550,7 +550,9 @@ A FASTQ record contains:
 - a + separator
 - a per-base quality string
 
-SeqForge currently uses Phred+33 quality encoding.
+SeqForge uses Phred+33 quality encoding (ASCII 33–126, scores 0–93).
+Unaligned DNA and RNA accept IUPAC nucleotide symbols, including ambiguity codes
+such as R, Y and N. Input letter case is preserved.
 
 For example:
 
@@ -637,6 +639,8 @@ seqforge stats sequence.fastq
 FASTA and FASTQ files may contain multiple records. Each record is processed independently and its identifier is preserved in the output.
 
 ## Summarizing GFF3 annotations
+
+GFF3 attributes may end with a single semicolon.
 
 Use the Python API to access both annotation rows and embedded FASTA records:
 

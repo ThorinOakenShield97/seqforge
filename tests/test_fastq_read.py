@@ -103,3 +103,10 @@ def test_fastq_read_sequence_supports_kmers():
         "TA",
         "AT",
     ]
+
+
+def test_phred33_boundaries():
+    assert FastqRead("r", "AC", "!~").quality_scores() == [0, 93]
+    for character in (" ", chr(127), "é"):
+        with pytest.raises(ValueError):
+            FastqRead("r", "A", character)

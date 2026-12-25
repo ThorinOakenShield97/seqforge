@@ -74,8 +74,9 @@ def test_reverse_complement_iupac():
 def test_reverse_complement_invalid_base():
     seq = Sequence(
         id="seq1",
-        sequence="ATGX"
+        sequence="ATGC"
     )
+    seq.sequence = "ATGX"
 
     with pytest.raises(ValueError):
         seq.reverse_complement()
@@ -1610,3 +1611,28 @@ def test_hamming_distance_is_symmetric():
 
     assert seq1.distance(seq2) == seq2.distance(seq1)
 
+
+
+@pytest.mark.parametrize("kind,letters", [
+    (MoleculeType.DNA, "AU"), (MoleculeType.RNA, "AT"), (MoleculeType.PROTEIN, "A!"),
+])
+def test_string_molecule_type_applies_same_validation(kind, letters):
+    with pytest.raises(ValueError) as expected:
+        Sequence("invalid", letters, kind)
+    with pytest.raises(ValueError) as actual:
+        Sequence("invalid", letters, kind.name)
+    assert str(actual.value) == str(expected.value)
+
+
+@pytest.mark.parametrize("kind,bases", [("DNA", "acgtryswkmbdhvn"), ("RNA", "acguryswkmbdhvn")])
+def test_unaligned_nucleotides_accept_iupac_and_preserve_case(kind, bases):
+    seq = Sequence("record", bases, kind)
+    assert seq.sequence == bases
+    assert seq.reverse_complement() == "NBDHVKMWSRYACG" + ("T" if kind == "DNA" else "U")
+
+
+@pytest.mark.parametrize("symbol", ["?", "-", "1", "ß", "ſ"])
+@pytest.mark.parametrize("kind", ["DNA", "RNA"])
+def test_unaligned_nucleotides_reject_other_symbols(kind, symbol):
+    with pytest.raises(ValueError):
+        Sequence("record", "AC" + symbol, kind)

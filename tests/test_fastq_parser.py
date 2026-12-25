@@ -146,3 +146,11 @@ def test_parse_fastq_rejects_mismatched_repeated_title(tmp_path):
     path.write_text("@first\nAC\n+second\nII\n")
     with pytest.raises(InvalidFastqError):
         parse_fastq(path)
+
+
+@pytest.mark.parametrize("sequence,quality", [("A?", "II"), ("AC", "Ié"), ("AC", "II ")])
+def test_fastq_reports_invalid_read(tmp_path, sequence, quality):
+    path = tmp_path / "input.fq"
+    path.write_text(f"@read1\n{sequence}\n+\n{quality}\n")
+    with pytest.raises(InvalidFastqError, match="read1|Invalid FASTQ format"):
+        parse_fastq(path)

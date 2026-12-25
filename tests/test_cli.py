@@ -1175,7 +1175,7 @@ def test_kmer_command_accepts_protein_sequence():
 
     result = runner.invoke(
         app,
-        ["kmer", "MKWVTF", "--k", "2"],
+        ["kmer", "MKWVTF", "--k", "2", "--molecule-type", "PROTEIN"],
     )
 
     assert result.exit_code == 0
@@ -2685,3 +2685,24 @@ def test_align_details_ignores_case_and_keeps_input_letters(tmp_path: Path, opti
     assert result.exit_code == 0
     assert result.stdout.splitlines()[:2] == ["ACGT", "acgt"]
     assert result.stdout.splitlines()[-2:] == ["Identity: 4/4 (100.0%)", "Score: 4"]
+
+
+@pytest.mark.parametrize("filename", ["missing.fastq", "missing.FQ"])
+def test_missing_fastq_reports_path(tmp_path, filename):
+    path = tmp_path / filename
+    result = CliRunner().invoke(app, ["align", str(path)])
+    assert result.exit_code == 1
+    assert f"Input file not found: {path}" in result.stderr
+
+
+def test_resolve_input_reads_fasta_once(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from seqforge.commands import input as input_module
+
+    path = tmp_path / "input.fa"
+    path.write_text(">first\nACGT\n")
+    reader = Mock(wraps=input_module.parse_fasta)
+    monkeypatch.setattr(input_module, "parse_fasta", reader)
+    resolved = resolve_input(str(path))
+    reader.assert_called_once_with(path, MoleculeType.DNA)
+    assert resolved.records == resolved.sequences

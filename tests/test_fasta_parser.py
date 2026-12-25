@@ -96,3 +96,13 @@ def test_parse_fasta_records_rejects_missing_header():
     with pytest.raises(InvalidFastaError):
         parse_fasta_records(lines)
 
+
+
+@pytest.mark.parametrize("before,after", [
+    ("", ">last\nAC\n"), (">first\nAC\n", ">last\nGT\n"), (">first\nAC\n", ""),
+])
+def test_empty_record_reports_identifier(tmp_path, before, after):
+    path = tmp_path / "records.fa"
+    path.write_text(before + ">empty_record\n" + after)
+    with pytest.raises(InvalidFastaError, match="empty_record"):
+        parse_fasta(path)

@@ -53,13 +53,13 @@ def resolve_input(value: str, molecule_type: MoleculeType | str = MoleculeType.D
 
     if input_path.is_file():
         if input_path.suffix.lower() in FASTQ_EXTENSIONS:
-            records = parse_fastq(input_path)
+            records = parse_fastq(input_path, molecule_type)
             return ResolvedInput(sequences = [], source = InputSource.FASTQ, records = records)
         
         records = parse_fasta(input_path, molecule_type)
-        return ResolvedInput(sequences = parse_fasta(input_path, molecule_type), source = InputSource.FASTA, records = records)
+        return ResolvedInput(sequences = records, source = InputSource.FASTA, records = records)
 
-    if input_path.suffix.lower() in FASTA_EXTENSIONS:
+    if input_path.suffix.lower() in FASTA_EXTENSIONS | FASTQ_EXTENSIONS:
         raise FileNotFoundError(f"Input file not found: {value}")
 
     record = Sequence(id='cli', sequence = value, molecule_type = molecule_type)
