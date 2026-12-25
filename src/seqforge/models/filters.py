@@ -18,33 +18,23 @@ def filter_by_length(sequences: Iterable[Sequence | FastqRead], min_length: int 
             or if min_length is greater than max_length.
     """
         
-    if min_length is not None and max_length is not None:
-        if min_length > max_length:
-            raise ValueError('Minimum length must not be higher than maximum length')
-
-    elif min_length is not None:
-        if min_length < 0:
-            raise ValueError('Minimum length cannot be lower than 0')
-
-    elif max_length is not None:
-        if max_length < 0:
-            raise ValueError('Maximum length cannot be lower than 0')
-
-    else:
+    if min_length is None and max_length is None:
         raise ValueError('No length limits were provided')
+    if min_length is not None and min_length < 0:
+        raise ValueError('Minimum length cannot be lower than 0')
+    if max_length is not None and max_length < 0:
+        raise ValueError('Maximum length cannot be lower than 0')
+    if min_length is not None and max_length is not None and min_length > max_length:
+        raise ValueError('Minimum length must not be higher than maximum length')
 
     results = []
     for sequence in sequences:
-        length = sequence.length()
-        if min_length is not None and max_length is not None:
-            if min_length <= length <= max_length:
-                results.append(sequence)
-        elif min_length is not None:
-            if length >= min_length:
-                results.append(sequence)
-        elif max_length is not None:
-            if length <= max_length:
-                results.append(sequence)
+        length = len(sequence.sequence)
+        if min_length is not None and length < min_length:
+            continue
+        if max_length is not None and length > max_length:
+            continue
+        results.append(sequence)
 
     return results
 
@@ -63,10 +53,12 @@ def filter_by_motif(sequences: Iterable[Sequence | FastqRead], motif: str) -> li
         ValueError: If motif is empty.
     """
 
+    if not motif:
+        raise ValueError('Empty Motif')
+    motif = motif.upper()
     results = []
     for sequence in sequences:
-        result = sequence.find_motif(motif)
-        if result:
+        if motif in sequence.sequence.upper():
             results.append(sequence)
     return results
 

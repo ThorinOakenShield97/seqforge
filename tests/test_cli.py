@@ -2690,3 +2690,13 @@ def test_resolve_input_reads_fasta_once(tmp_path, monkeypatch):
     resolved = resolve_input(str(path))
     reader.assert_called_once_with(path, MoleculeType.DNA)
     assert resolved.records == resolved.sequences
+
+
+def test_filter_fastq_combines_length_motif_and_quality(tmp_path):
+    path = tmp_path / "input.fq"
+    path.write_text("@keep\naCgT\n+\nIJKL\n@short\nAC\n+\nII\n"
+                    "@other\nTTTT\n+\nIIII\n@low\nACGT\n+\n!!!!\n")
+    result = CliRunner().invoke(app, ["filter", str(path), "--min-length", "4", "--max-length", "4",
+                                      "--motif", "ac", "--min-quality", "30"])
+    assert result.exit_code == 0
+    assert result.stdout == "@keep\naCgT\n+\nIJKL\n"

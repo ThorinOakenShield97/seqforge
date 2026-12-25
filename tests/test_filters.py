@@ -249,3 +249,12 @@ def test_filter_by_motif_rejects_empty_motif():
 
     with pytest.raises(ValueError):
         filter_by_motif(sequences, motif="")
+
+def test_filter_by_length_rejects_negative_limit_with_both_limits():
+    with pytest.raises(ValueError):
+        filter_by_length([], min_length=-1, max_length=4)
+
+
+def test_filter_by_motif_validates_motif_for_empty_input():
+    with pytest.raises(ValueError):
+        filter_by_motif([], "")

@@ -109,3 +109,11 @@ def test_feature_finds_all_segments_by_exact_decoded_id(tmp_path: Path) -> None:
     missing = runner.invoke(app, ["gff3", "feature", str(path), "unknown"])
     assert missing.exit_code == 0
     assert missing.stdout.splitlines() == result.stdout.splitlines()[:1]
+
+
+def test_summary_with_embedded_protein(tmp_path):
+    path = tmp_path / "protein.gff3"
+    path.write_text("##gff-version 3\nref\t.\tregion\t1\t4\t.\t.\t.\t.\n##FASTA\n>ref\nMKWE\n")
+    result = CliRunner().invoke(app, ["gff3", "summary", str(path), "--molecule-type", "PROTEIN"])
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == ["seqid\ttype\trows", "ref\tregion\t1"]

@@ -404,6 +404,8 @@ returns:
 ["AT", "TG", "GC"]
 ```
 
+Listing k-mers preserves input case. Counts and frequencies group matches under uppercase keys.
+
 K-mer counts can be calculated with:
 
 ```python
@@ -640,7 +642,11 @@ FASTA and FASTQ files may contain multiple records. Each record is processed ind
 
 ## Summarizing GFF3 annotations
 
-GFF3 attributes may end with a single semicolon.
+GFF3 attributes may end with a single semicolon. Embedded FASTA records can
+start with `##FASTA` or directly with a `>` header. The default alphabet is DNA.
+For RNA or protein, set `molecule_type="RNA"` or `molecule_type="PROTEIN"` in
+Python, or pass `--molecule-type RNA` or `--molecule-type PROTEIN` to a GFF3
+command. The selected alphabet applies to all embedded records in the file.
 
 Use the Python API to access both annotation rows and embedded FASTA records:
 

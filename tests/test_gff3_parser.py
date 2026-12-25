@@ -601,3 +601,30 @@ def test_gff3_accepts_final_attribute_separator():
     for invalid in ("ID=ref;;", "ID=ref;;Name=ref", "ID=ref;Name=;"):
         with pytest.raises(InvalidGff3Error):
             parse_gff3_line(row + invalid)
+
+
+def test_gff3_reads_implicit_fasta_including_first_header(tmp_path):
+    path = tmp_path / "references.gff3"
+    path.write_text("##gff-version 3\nchr1\t.\tgene\t1\t4\t.\t+\t.\tID=g1\n"
+                    ">chr1\naC\ngT\n>chr2\nTT\n")
+    document = parse_gff3_document(path)
+    assert [feature.id for feature in document.features] == ["g1"]
+    assert [(seq.id, seq.sequence) for seq in document.sequences] == [("chr1", "aCgT"), ("chr2", "TT")]
+
+
+@pytest.mark.parametrize("kind,letters", [("RNA", "auGC"), ("PROTEIN", "mKWE")])
+def test_gff3_embedded_fasta_uses_selected_alphabet(tmp_path, kind, letters):
+    path = tmp_path / "references.gff3"
+    path.write_text(f"##gff-version 3\n##FASTA\n>ref\n{letters}\n")
+    with pytest.raises(ValueError):
+        parse_gff3(path)
+    record, = parse_gff3_document(path, molecule_type=kind).sequences
+    assert record.molecule_type.name == kind
+    assert record.sequence == letters
+
+
+def test_gff3_rejects_repeated_version_directive(tmp_path):
+    path = tmp_path / "duplicate_version.gff3"
+    path.write_text("##gff-version 3\n#comment\n##gff-version 2\n")
+    with pytest.raises(InvalidGff3Error, match="Line 3:"):
+        parse_gff3(path)

@@ -1,9 +1,11 @@
 import re
 from graphlib import CycleError, TopologicalSorter
+from itertools import chain
 from pathlib import Path
 from urllib.parse import unquote
 
 from seqforge.models.feature import Feature
+from seqforge.models.molecule_type import MoleculeType
 from seqforge.models.gff3_document import Gff3Document
 from seqforge.exceptions import InvalidGff3Error
 from seqforge.parsers.fasta import parse_fasta_records
@@ -165,11 +167,12 @@ def _validate_parent_links(features: list[Feature]) -> None:
         raise InvalidGff3Error(f"Parent cycle: {cycle}") from error
 
 
-def parse_gff3_document(path: Path) -> Gff3Document:
+def parse_gff3_document(path: Path, molecule_type: MoleculeType | str = MoleculeType.DNA) -> Gff3Document:
     """Read GFF3 annotations and any embedded FASTA records in a single pass.
 
     Args:
         path: Path to the GFF3 file.
+        molecule_type: Alphabet shared by the embedded FASTA records.
 
     Returns:
         The features, embedded reference sequences and declared sequence regions.
@@ -180,6 +183,8 @@ def parse_gff3_document(path: Path) -> Gff3Document:
         FileNotFoundError: If the specified file does not exist.
         ValueError: If an embedded sequence is incompatible with the molecule type.
     """
+    if isinstance(molecule_type, str):
+        molecule_type = MoleculeType(molecule_type.lower())
     features = []
     line_numbers = []
     sequences = []
@@ -195,8 +200,16 @@ def parse_gff3_document(path: Path) -> Gff3Document:
             stripped = line.strip()
 
             if stripped == "##FASTA":
-                sequences = parse_fasta_records(file)
+                sequences = parse_fasta_records(file, molecule_type)
                 break
+
+            # A nine-column row still needs validation, including its seqid.
+            if line.startswith(">") and line.count("\t") != 8:
+                sequences = parse_fasta_records(chain([line], file), molecule_type)
+                break
+
+            if re.match(r"^##gff-version(?:[ \t]|$)", stripped):
+                raise InvalidGff3Error(f"Line {line_number}: duplicate GFF3 version directive")
 
             if re.match(r"^##sequence-region(?:[ \t]|$)", stripped):
                 fields = stripped.split()
@@ -238,6 +251,6 @@ def parse_gff3_document(path: Path) -> Gff3Document:
     return document
 
 
-def parse_gff3(path: Path) -> list[Feature]:
+def parse_gff3(path: Path, molecule_type: MoleculeType | str = MoleculeType.DNA) -> list[Feature]:
     """Return annotation rows in file order after validating the whole file."""
-    return parse_gff3_document(path).features
+    return parse_gff3_document(path, molecule_type).features

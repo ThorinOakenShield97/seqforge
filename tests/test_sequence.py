@@ -1496,3 +1496,26 @@ def test_unaligned_nucleotides_accept_iupac_and_preserve_case(kind, bases):
 def test_unaligned_nucleotides_reject_other_symbols(kind, symbol):
     with pytest.raises(ValueError):
         Sequence("record", "AC" + symbol, kind)
+
+
+def test_mixed_case_rna_translation_and_orfs():
+    seq = Sequence("rna", "aUgAAauAa", "RNA")
+    assert seq.translate() == seq.translate(frame=1) == "MK"
+    assert seq.find_orfs(frame=1) == ["AUGAAAUAA"]
+
+
+@pytest.mark.parametrize("letter", ["ß", "ſ"])
+def test_protein_rejects_non_ascii_letters(letter):
+    with pytest.raises(ValueError):
+        Sequence("protein", "AC" + letter, "protein")
+
+
+def test_kmer_counts_and_frequencies_group_case():
+    seq = Sequence("dna", "AaAt")
+    assert seq.kmers(2) == ["Aa", "aA", "At"]
+    assert seq.kmer_counts(2) == {"AA": 2, "AT": 1}
+    assert seq.kmer_frequencies(2) == {"AA": 2/3, "AT": 1/3}
+
+
+def test_reverse_transcription_preserves_ambiguous_positions():
+    assert Sequence("rna", "auRyn", "RNA").reverse_transcribe().sequence == "TAYRN"

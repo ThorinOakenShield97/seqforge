@@ -143,8 +143,8 @@ class Sequence:
                 if not letter.isascii() or letter.upper() not in alphabet:
                     raise ValueError(f'Invalid {self.molecule_type.name} base {letter!r} in {self.id!r}')
         elif self.molecule_type == MoleculeType.PROTEIN:
-            for letter in self.sequence.upper():
-                if letter not in AMINOACIDS:
+            for letter in self.sequence:
+                if not letter.isascii() or letter.upper() not in AMINOACIDS:
                     raise ValueError('Not Valid Aminoacid in Protein')
 
     def length(self) -> int:
@@ -270,16 +270,7 @@ class Sequence:
         if self.molecule_type != MoleculeType.RNA:
             raise ValueError('Cannot reverse transcribe DNA or protein')
 
-        result = ''
-        for letter in self.sequence:
-            if letter == 'U':
-                result += 'A'
-            elif letter == 'A':
-                result += 'T'
-            elif letter == 'C':
-                result += 'G'
-            elif letter == 'G':
-                result += 'C'
+        result = ''.join(RNA_COMPLEMENTS[letter.upper()] for letter in self.sequence).replace('U', 'T')
 
         seq = Sequence(id = self.id, sequence= result, molecule_type= MoleculeType.DNA)
         return seq
@@ -312,7 +303,7 @@ class Sequence:
             raise ValueError('Cannot translate Proteins')
 
         elif self.molecule_type == MoleculeType.RNA:
-            sequence = self.sequence.replace('U','T')
+            sequence = self.sequence.upper().replace('U','T')
 
         else:
             sequence = self.sequence.upper()
@@ -464,13 +455,14 @@ class Sequence:
             Raises:
                 ValueError: for k <= 0"""
 
-        results = self.kmers(k)
+        if k <= 0:
+            raise ValueError('Invalid k number')
 
+        sequence = self.sequence.upper()
         kmers = {}
-        for kmer in results:
-            freq = results.count(kmer)
-            if kmer not in kmers:
-                kmers[kmer] = freq
+        for i in range(len(sequence) - k + 1):
+            kmer = sequence[i:i+k]
+            kmers[kmer] = kmers.get(kmer, 0) + 1
 
         return kmers
 
@@ -514,18 +506,17 @@ class Sequence:
 
         positions = {}
         sequence = self.sequence.upper()
-        kmers = [k.upper() if isinstance(k,str) else TypeError('kmer must be a string') for k in kmer]
-
-        for k in kmers:
-            if len(k) == 0:
-                raise ValueError('Emppty kmer')
-            elif isinstance(k,str):  
-                results = []
-                for i in range(len(sequence)):
-                    if sequence[i:i+len(k)] == k:
-                        results.append(i+1)
-
-                positions[k] = results
+        for k in kmer:
+            if not isinstance(k, str):
+                raise TypeError('kmer must be a string')
+            if not k:
+                raise ValueError('Empty kmer')
+            k = k.upper()
+            results = []
+            for i in range(len(sequence) - len(k) + 1):
+                if sequence[i:i+len(k)] == k:
+                    results.append(i+1)
+            positions[k] = results
 
         return positions
 

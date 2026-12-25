@@ -80,3 +80,8 @@ def test_gc_content_windows_rejects_protein():
 
     with pytest.raises(ValueError):
         gc_content_windows(sequence, window_size=3)
+
+def test_gc_content_windows_rejects_protein_shorter_than_window():
+    sequence = Sequence("protein", "ACDE", MoleculeType.PROTEIN)
+    with pytest.raises(ValueError):
+        gc_content_windows(sequence, window_size=5)

@@ -8,6 +8,7 @@ import typer
 
 from seqforge.exceptions import InvalidFastaError, InvalidGff3Error
 from seqforge.models.feature import Feature, children_of, count_features_by_type, features_by_id, features_in_region, parents_of
+from seqforge.models.molecule_type import MoleculeType
 from seqforge.parsers.gff3 import parse_gff3, parse_gff3_document
 
 
@@ -22,10 +23,11 @@ def _output_table(table: StringIO, output: Path | None) -> None:
 def summary(
     path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
     output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+    molecule_type: Annotated[MoleculeType, typer.Option(case_sensitive=False, help="Embedded FASTA alphabet.")] = MoleculeType.DNA,
 ) -> None:
     """Count annotation rows by reference sequence and feature type."""
     try:
-        counts = count_features_by_type(parse_gff3(path))
+        counts = count_features_by_type(parse_gff3(path, molecule_type))
         table = StringIO()
         writer = csv.writer(table, delimiter='\t', lineterminator='\n')
         writer.writerow(['seqid', 'type', 'rows'])
@@ -56,10 +58,11 @@ def region(
     path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
     seqid: str, start: int, end: int,
     output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+    molecule_type: Annotated[MoleculeType, typer.Option(case_sensitive=False, help="Embedded FASTA alphabet.")] = MoleculeType.DNA,
 ) -> None:
     """Show annotations overlapping a 1-based inclusive region in file order."""
     try:
-        document = parse_gff3_document(path)
+        document = parse_gff3_document(path, molecule_type)
         matches = features_in_region(document.features, seqid, start, end,
                                      circular_length=document.circular_lengths.get(seqid))
         _output_features(matches, output)
@@ -72,10 +75,11 @@ def children(
     path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
     parent_id: Annotated[str, typer.Argument(help="Decoded Parent identifier to match exactly.")],
     output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+    molecule_type: Annotated[MoleculeType, typer.Option(case_sensitive=False, help="Embedded FASTA alphabet.")] = MoleculeType.DNA,
 ) -> None:
     """Show direct child annotations in file order."""
     try:
-        matches = children_of(parse_gff3(path), parent_id)
+        matches = children_of(parse_gff3(path, molecule_type), parent_id)
         _output_features(matches, output)
     except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
         typer.echo(f'Error: {error}', err=True)
@@ -86,10 +90,11 @@ def parents(
     path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
     feature_id: Annotated[str, typer.Argument(help="Decoded feature ID to match exactly.")],
     output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+    molecule_type: Annotated[MoleculeType, typer.Option(case_sensitive=False, help="Embedded FASTA alphabet.")] = MoleculeType.DNA,
 ) -> None:
     """Show direct parent annotations in file order."""
     try:
-        matches = parents_of(parse_gff3(path), feature_id)
+        matches = parents_of(parse_gff3(path, molecule_type), feature_id)
         _output_features(matches, output)
     except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
         typer.echo(f'Error: {error}', err=True)
@@ -100,10 +105,11 @@ def feature(
     path: Annotated[Path, typer.Argument(help="Input GFF3 file.")],
     feature_id: Annotated[str, typer.Argument(help="Decoded feature ID to match exactly.")],
     output: Annotated[Path | None, typer.Option(help="Also save the TSV to a new file.")] = None,
+    molecule_type: Annotated[MoleculeType, typer.Option(case_sensitive=False, help="Embedded FASTA alphabet.")] = MoleculeType.DNA,
 ) -> None:
     """Show all annotation rows with the given ID in file order."""
     try:
-        matches = features_by_id(parse_gff3(path), feature_id)
+        matches = features_by_id(parse_gff3(path, molecule_type), feature_id)
         _output_features(matches, output)
     except (OSError, InvalidGff3Error, InvalidFastaError, ValueError) as error:
         typer.echo(f'Error: {error}', err=True)
