@@ -2,7 +2,7 @@
 
 > A modern Python toolkit for biological sequence analysis.
 
-Current release: 0.7.0
+Latest release: [0.8.0](https://github.com/ThorinOakenShield97/seqforge/releases/tag/v0.8.0)
 
 SeqForge is an open-source Python toolkit for common biological sequence analysis tasks.
 
@@ -47,7 +47,9 @@ SeqForge currently provides:
 - FASTQ read filtering by minimum mean quality
 - Hamming sequence distances
 - Pairwise distance analysis
-- Global sequence alignment
+- Global and local pairwise alignment with optional scores, coordinates, coverage and identity
+- GFF3 annotation summaries, region queries and parent/child lookups
+- Offline 3D viewing and comparison of imported protein structures
 - Progressive multiple sequence alignment
 - Command-line interface
 - Python API
@@ -600,11 +602,17 @@ distance
 distances
 filter
 gc
+gff3 summary
+gff3 region
+gff3 feature
+gff3 parents
+gff3 children
 kmer
 motif
 orf
 protein prepare
 protein import
+protein view
 reverse-transcribe
 stats
 transcribe
@@ -1330,11 +1338,22 @@ The 0.6.x release line focuses on deeper sequence analysis:
 - Prepare one AlphaFold Server job per protein from a sequence or FASTA file
 - Import the top-ranked mmCIF model and confidence summary from a downloaded results ZIP
 
-### 0.8.0 goals
+### 0.8.0
 
-- Expand GFF3 parsing and sequence alignment
-- Add interactive 3D viewing for imported protein structures
-- Investigate automatic submission through an officially supported provider interface
+- Query GFF3 annotations by ID, parent, child or interval, including features that cross a circular origin. Export the results as TSV.
+- Align two sequences locally or globally. Use `align --details` for inclusive coordinates, coverage, identity and score.
+- Inspect an imported AlphaFold structure in an offline 3D viewer. Colour residues by confidence or annotated secondary structure, highlight a range and superpose an experimental reference chain.
+- Prepare an AlphaFold Server request locally, upload it manually and import the downloaded ZIP. We investigated automatic submission and found no documented public submission API for the server.
+- Validate IUPAC nucleotide symbols and Phred+33 quality characters on input. FASTQ filtering preserves read identifiers, sequences and qualities.
+
+### 0.9.0 agreed scope
+
+Process multi-record FASTA and FASTQ files with predictable memory use, starting
+with two commands that already work record by record: `stats` and `filter`.
+
+- **Python API.** Provide record iterators for FASTA and FASTQ. Keep the existing list-returning parsers available to callers.
+- **CLI.** Stream file input through `stats` and `filter` using their existing syntax. Preserve record order, filter results, FASTQ qualities and summary values on valid inputs.
+- **Acceptance.** Compare both commands against known outputs and measure peak memory on two files with the same maximum record length and a tenfold difference in record count. Memory use should depend on the largest record and fixed summary counters. A malformed record must produce an actionable error and a nonzero exit; document that earlier output may already have been written.
 
 ### Future releases
 
@@ -1343,7 +1362,6 @@ Planned areas of development include:
 - Additional biological sequence formats
 - Region-based sequence analysis
 - Reduce alignment memory use for large references. The current pairwise algorithms store a full score matrix and require O(m × n) memory for input lengths m and n.
-- Streaming support for large files
 - Further API and CLI refinement
 
 ## 🤝 Contributing
